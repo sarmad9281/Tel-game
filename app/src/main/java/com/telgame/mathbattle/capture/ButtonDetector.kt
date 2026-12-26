@@ -9,7 +9,11 @@ import java.util.ArrayDeque
 /**
  * Colour-blob button detector. Mirror of tools/harness/button_detector_synth.py:
  * sampled pixels -> green/red dominant classification -> 24px grid buckets ->
- * largest 4-connected cluster per colour -> centroid.
+ * ALL 4-connected clusters per colour, keeping the largest button-sized one
+ * (area 0.05%..15% of frame, bbox aspect 0.5..2.0) -> centroid. Multi-cluster
+ * selection matters on the real game frame: the check button is the same teal
+ * as the large game background (one giant cluster, rejected by area), while
+ * the button itself is a separate compact circle on the white band below.
  *
  * Identity comes from COLOUR (green = CHECK, red = CROSS), never from
  * left/right position. Tiny decoy dots and frame-dominant colours are
@@ -28,7 +32,9 @@ object ButtonDetector {
     )
 
     private fun classify(r: Int, g: Int, b: Int): ButtonKind? = when {
-        g > r + 30 && g > b + 20 && g > 80 -> ButtonKind.CHECK
+        // Real game teal is RGB ~(65,154,134): g-b is only 20, hence the
+        // small b margin (calibrated on tools/harness/real/sample1.jpg).
+        g > r + 30 && g > b + 10 && g > 80 -> ButtonKind.CHECK
         r > g + 40 && r > b + 30 && r > 80 -> ButtonKind.CROSS
         else -> null
     }
@@ -48,9 +54,9 @@ object ButtonDetector {
         val box: FloatArray
     )
 
-    private fun largestCluster(cells: Map<Pair<Int, Int>, LongArray>): Cluster? {
+    private fun allClusters(cells: Map<Pair<Int, Int>, LongArray>): List<Cluster> {
         val visited = HashSet<Pair<Int, Int>>()
-        var best: Cluster? = null
+        val clusters = mutableListOf<Cluster>()
         for (seed in cells.keys) {
             if (seed in visited) continue
             val queue = ArrayDeque<Pair<Int, Int>>()
@@ -82,8 +88,8 @@ object ButtonDetector {
                 minCx = minOf(minCx, c.first); maxCx = maxOf(maxCx, c.first)
                 minCy = minOf(minCy, c.second); maxCy = maxOf(maxCy, c.second)
             }
-            if (best == null || count > best.count) {
-                best = Cluster(
+            clusters.add(
+                Cluster(
                     count.toInt(),
                     sx.toFloat() / count,
                     sy.toFloat() / count,
@@ -92,9 +98,9 @@ object ButtonDetector {
                         (maxCx + 1) * CELL.toFloat(), (maxCy + 1) * CELL.toFloat()
                     )
                 )
-            }
+            )
         }
-        return best
+        return clusters
     }
 
     fun detect(bitmap: Bitmap, coordScale: Float = 1f): Result {
@@ -129,14 +135,25 @@ object ButtonDetector {
 
         val frameArea = w.toDouble() * h.toDouble()
         val minArea = frameArea * 0.0005
-        val maxArea = frameArea * 0.25
+        val maxArea = frameArea * 0.15
         val out = mutableMapOf<ButtonKind, ButtonObs>()
         val boxes = mutableMapOf<ButtonKind, FloatArray>()
         for (kind in ButtonKind.values()) {
             val cells = grids.getValue(kind).filterValues { it[0] >= 3 }
-            val best = largestCluster(cells) ?: continue
+            // Largest BUTTON-SIZED cluster wins: giant colour regions (the
+            // real game's teal background) fall outside the area window.
+            var best: Cluster? = null
+            for (cand in allClusters(cells)) {
+                val candArea = cand.count.toDouble() * step * step
+                if (candArea < minArea || candArea > maxArea) continue
+                val bw = (cand.box[2] - cand.box[0]).coerceAtLeast(1f)
+                val bh = (cand.box[3] - cand.box[1]).coerceAtLeast(1f)
+                val aspect = bw / bh
+                if (aspect < 0.5f || aspect > 2.0f) continue
+                if (best == null || cand.count > best.count) best = cand
+            }
+            if (best == null) continue
             val area = best.count.toDouble() * step * step
-            if (area < minArea || area > maxArea) continue
             out[kind] = ButtonObs(
                 kind = kind,
                 x = best.cx * coordScale,

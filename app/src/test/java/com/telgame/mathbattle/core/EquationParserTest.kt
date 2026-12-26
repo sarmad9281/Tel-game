@@ -101,4 +101,13 @@ class EquationParserTest {
     fun junkAroundEquationStillExtracts() {
         assertTrue(onlyCandidate("MathBattle   12 + 7 = 19 ✓ ✗").isCorrect)
     }
+
+    @Test
+    fun realTwoLineEquationWithGluedScore() {
+        // Real game frame: "SCORE:0" on its own line, equation split as
+        // "2 + 50" / "= 53". 2+50=52, shown 53 -> wrong (cross).
+        val cand = onlyCandidate("SCORE:0\n2 + 50\n= 53")
+        assertEquals("52", cand.computed.toDisplayString())
+        assertFalse(cand.isCorrect)
+    }
 }

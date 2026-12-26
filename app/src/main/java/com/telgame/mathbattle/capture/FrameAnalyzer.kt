@@ -5,8 +5,8 @@ import android.graphics.Rect
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.TextRecognitionOptions
 import com.google.mlkit.vision.text.TextRecognizer
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.telgame.mathbattle.core.ButtonKind
 import com.telgame.mathbattle.core.ButtonObs
 import com.telgame.mathbattle.core.EquationParser
@@ -41,7 +41,7 @@ class FrameAnalyzer {
     }
 
     private val recognizer: TextRecognizer =
-        TextRecognition.getClient(TextRecognitionOptions.DEFAULT_OPTIONS)
+        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
     fun analyzeBlocking(bitmap: Bitmap): Analysis {
         // --- OCR (blocking await on the capture/analyzer thread) ---

@@ -286,17 +286,35 @@ object EquationParser {
 
             var computed: Fraction? = null
             var corrected = rhsCorrected
-            try {
-                computed = evaluate(lhs)
-            } catch (e: ParseException) {
-                for (variant in confusableVariants(lhs)) {
-                    try {
-                        computed = evaluate(variant)
-                        lhs = variant
-                        corrected = true
-                        break
-                    } catch (ignored: ParseException) {
+            // Try the maximal LHS first, then suffixes at whitespace
+            // boundaries. Drops glued junk like "SCORE:0" in front of a
+            // two-line equation (real MathBattle frame); every suffix must
+            // still parse as a standalone equation (>= 2 numbers + operator).
+            val lhsAttempts = mutableListOf(lhs)
+            for (idx in lhs.indices) {
+                if (lhs[idx].isWhitespace()) {
+                    val suffix = lhs.substring(idx).trimStart(' ', '\t', ':', '*', '/', '%', '^')
+                    if (suffix.isNotEmpty() && suffix != lhs) lhsAttempts.add(suffix)
+                }
+            }
+            for (attempt in lhsAttempts) {
+                if (numberInLhs.findAll(attempt).count() < 2) continue
+                if (attempt.none { it in OPERATOR_CHARS }) continue
+                try {
+                    computed = evaluate(attempt)
+                    lhs = attempt
+                    break
+                } catch (e: ParseException) {
+                    for (variant in confusableVariants(attempt)) {
+                        try {
+                            computed = evaluate(variant)
+                            lhs = variant
+                            corrected = true
+                            break
+                        } catch (ignored: ParseException) {
+                        }
                     }
+                    if (computed != null) break
                 }
             }
             if (computed == null) continue

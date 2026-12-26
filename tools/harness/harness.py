@@ -105,11 +105,17 @@ def run_synthetic():
     if not os.path.exists(gt_path):
         return ["synthetic/ground_truth.json missing — run generate_synthetic.py first"]
     with open(gt_path, encoding="utf-8") as f:
-        cases = json.load(f)["cases"]
+        cases = [(synth_dir, c) for c in json.load(f)["cases"]]
+    # Real-device screenshot sample(s), if present (calibration fixtures).
+    real_dir = os.path.join(HERE, "real")
+    real_gt = os.path.join(real_dir, "ground_truth.json")
+    if os.path.exists(real_gt):
+        with open(real_gt, encoding="utf-8") as f:
+            cases += [(real_dir, c) for c in json.load(f)["cases"]]
     failures = []
     passed = 0
-    for case in cases:
-        img = os.path.join(synth_dir, case["image"])
+    for base_dir, case in cases:
+        img = os.path.join(base_dir, case["image"])
         detected = detect_buttons(img)  # {"CHECK": ButtonObs|None, "CROSS": ...}
         engine = DecisionEngine(EngineConfig(auto_tap=True))
         decisions = []

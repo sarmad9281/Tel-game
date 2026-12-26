@@ -100,6 +100,9 @@
      "expected": [{"action": "ABSTAIN", "reason": "WAITING_STABLE_FRAMES"}, {"action": "TAP_CHECK"}]},
     {"id": "glyphs_and_junk_around_equation", "note": "score/UI junk around the equation does not break extraction",
      "frames": [{"ts": 0, "ocr": "MathBattle   12 + 7 = 19 ✓ ✗"}, {"ts": 300, "ocr": "MathBattle   12 + 7 = 19 ✓ ✗"}],
-     "expected": [{"action": "ABSTAIN", "reason": "WAITING_STABLE_FRAMES"}, {"action": "TAP_CHECK"}]}
+     "expected": [{"action": "ABSTAIN", "reason": "WAITING_STABLE_FRAMES"}, {"action": "TAP_CHECK"}]},
+    {"id": "real_two_line_glued_score", "note": "Real game layout: 'SCORE:0' glued to a two-line equation '2 + 50' / '= 53' (52 != 53) -> cross",
+     "frames": [{"ts": 0, "ocr": "SCORE:0\n2 + 50\n= 53"}, {"ts": 300, "ocr": "SCORE:0\n2 + 50\n= 53"}],
+     "expected": [{"action": "ABSTAIN", "reason": "WAITING_STABLE_FRAMES", "would_tap": "TAP_CROSS"}, {"action": "TAP_CROSS", "reason": "OK_CONFIRMED"}]}
   ]
 }

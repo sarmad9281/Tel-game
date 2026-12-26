@@ -22,17 +22,19 @@ CELL = 24
 
 
 def _classify(r, g, b):
-    if g > r + 30 and g > b + 20 and g > 80:
-        return "CHECK"     # green button
+    # Real game teal is RGB ~(65,154,134): g-b is only 20, so the green
+    # test must use a small b margin (calibrated on real/sample1.jpg).
+    if g > r + 30 and g > b + 10 and g > 80:
+        return "CHECK"     # green/teal button
     if r > g + 40 and r > b + 30 and r > 80:
-        return "CROSS"     # red button
+        return "CROSS"     # red/salmon button
     return None
 
 
-def _largest_cluster(cells):
-    """cells: dict (cx,cy) -> [count, sum_x, sum_y]. Return best cluster stats."""
+def _all_clusters(cells):
+    """cells: dict (cx,cy) -> [count, sum_x, sum_y]. Return all cluster stats."""
     visited = set()
-    best = None
+    clusters = []
     for seed in cells:
         if seed in visited:
             continue
@@ -48,15 +50,14 @@ def _largest_cluster(cells):
                     visited.add(nb)
                     queue.append(nb)
         count = sum(cells[c][0] for c in comp)
-        if best is None or count > best[0]:
-            sx = sum(cells[c][1] for c in comp)
-            sy = sum(cells[c][2] for c in comp)
-            xs = [c[0] for c in comp]
-            ys = [c[1] for c in comp]
-            best = (count, sx / count, sy / count,
-                    (min(xs) * CELL, min(ys) * CELL,
-                     (max(xs) + 1) * CELL, (max(ys) + 1) * CELL))
-    return best
+        sx = sum(cells[c][1] for c in comp)
+        sy = sum(cells[c][2] for c in comp)
+        xs = [c[0] for c in comp]
+        ys = [c[1] for c in comp]
+        clusters.append((count, sx / count, sy / count,
+                         (min(xs) * CELL, min(ys) * CELL,
+                          (max(xs) + 1) * CELL, (max(ys) + 1) * CELL)))
+    return clusters
 
 
 def _area_confidence(area_frac):
@@ -94,20 +95,27 @@ def detect_buttons(image_path):
                 slot[2] += y
     frame_area = float(w * h)
     min_area = frame_area * 0.0005      # reject tiny decoy dots
-    max_area = frame_area * 0.25        # reject dominant background colour
+    max_area = frame_area * 0.15        # reject dominant background colour
     out = {}
     for kind in ("CHECK", "CROSS"):
         # only cells with a meaningful number of sampled colour pixels
         cells = {c: v for c, v in grids[kind].items() if v[0] >= 3}
-        best = _largest_cluster(cells) if cells else None
+        best = None
+        for count, cx, cy, bbox in _all_clusters(cells) if cells else []:
+            area = count * step * step
+            if area < min_area or area > max_area:
+                continue
+            bw = max(1, bbox[2] - bbox[0])
+            bh = max(1, bbox[3] - bbox[1])
+            if not (0.5 <= bw / bh <= 2.0):
+                continue
+            if best is None or count > best[0]:
+                best = (count, cx, cy)
         if best is None:
             out[kind] = None
             continue
-        count, cx, cy, _bbox = best
+        count, cx, cy = best
         area = count * step * step
-        if area < min_area or area > max_area:
-            out[kind] = None
-            continue
         out[kind] = ButtonObs(kind=kind, x=cx, y=cy,
                               confidence=_area_confidence(area / frame_area),
                               source="color")

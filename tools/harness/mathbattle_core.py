@@ -342,17 +342,36 @@ def extract_candidates(raw_text: str) -> List[Candidate]:
             continue
         computed: Optional[Fraction] = None
         corrected = False
-        try:
-            computed = evaluate(lhs)
-        except ParseError:
-            for variant, _desc in _confusable_variants(lhs):
-                try:
-                    computed = evaluate(variant)
-                    lhs = variant
-                    corrected = True
+        # Try the maximal LHS first, then suffixes at whitespace boundaries.
+        # This drops glued junk such as the score in "SCORE:0 2 + 50 = 53"
+        # (real MathBattle screenshot) while every suffix must still be a
+        # standalone equation with >= 2 numbers and an operator.
+        lhs_attempts = [lhs]
+        for idx, ch in enumerate(lhs):
+            if ch.isspace():
+                suffix = lhs[idx:].strip(" \t:*/%^")
+                if suffix and suffix != lhs:
+                    lhs_attempts.append(suffix)
+        for attempt in lhs_attempts:
+            if len(re.findall(r"\d+(?:\.\d*)?|\.\d+", attempt)) < 2:
+                continue
+            if not any(c in _OPERATOR_CHARS for c in attempt):
+                continue
+            try:
+                computed = evaluate(attempt)
+                lhs = attempt
+                break
+            except ParseError:
+                for variant, _desc in _confusable_variants(attempt):
+                    try:
+                        computed = evaluate(variant)
+                        lhs = variant
+                        corrected = True
+                        break
+                    except ParseError:
+                        continue
+                if computed is not None:
                     break
-                except ParseError:
-                    continue
         if computed is None:
             continue
         cand = Candidate(raw_lhs=lhs, normalized_lhs=lhs, rhs_token=rhs_token,
