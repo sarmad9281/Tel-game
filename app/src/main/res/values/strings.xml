@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MathBattle Tapper</string>
+    <string name="a11y_description">MathBattle Tapper فقط نام برنامهٔ پیش‌زمینه را می‌خواند (برای اینکه مطمئن شود تلگرام باز است) و تپ‌هایی را ارسال می‌کند که موتور تصمیم داخلی پس از OCR و محاسبهٔ معادله تأیید کرده باشد. محتوای پنجره‌ها خوانده نمی‌شود (canRetrieveWindowContent=false) و هیچ داده‌ای ارسال نمی‌شود.</string>
+</resources>

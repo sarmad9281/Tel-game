@@ -1,0 +1,3 @@
+# Copy to local.properties on your machine (Android Studio usually creates
+# this itself). This file must NOT be committed with a real path if unwanted.
+sdk.dir=/path/to/your/Android/Sdk

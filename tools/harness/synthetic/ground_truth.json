@@ -1,0 +1,128 @@
+{
+  "cases": [
+    {
+      "id": "syn_correct_add",
+      "image": "correct_add.png",
+      "ocr_text": "12 + 7 = 19",
+      "buttons": {
+        "CHECK": [
+          135,
+          760
+        ],
+        "CROSS": [
+          405,
+          760
+        ]
+      },
+      "expected_action": "TAP_CHECK"
+    },
+    {
+      "id": "syn_wrong_sub",
+      "image": "wrong_sub.png",
+      "ocr_text": "15 - 6 = 8",
+      "buttons": {
+        "CHECK": [
+          135,
+          760
+        ],
+        "CROSS": [
+          405,
+          760
+        ]
+      },
+      "expected_action": "TAP_CROSS"
+    },
+    {
+      "id": "syn_division_multidigit",
+      "image": "division_multidigit.png",
+      "ocr_text": "144 ÷ 12 = 12",
+      "buttons": {
+        "CHECK": [
+          135,
+          760
+        ],
+        "CROSS": [
+          405,
+          760
+        ]
+      },
+      "expected_action": "TAP_CHECK"
+    },
+    {
+      "id": "syn_wrong_times",
+      "image": "wrong_times.png",
+      "ocr_text": "6 x 3 = 21",
+      "buttons": {
+        "CHECK": [
+          135,
+          760
+        ],
+        "CROSS": [
+          405,
+          760
+        ]
+      },
+      "expected_action": "TAP_CROSS"
+    },
+    {
+      "id": "syn_swapped_layout",
+      "image": "swapped_layout.png",
+      "ocr_text": "8 × 3 = 24",
+      "buttons": {
+        "CHECK": [
+          405,
+          760
+        ],
+        "CROSS": [
+          135,
+          760
+        ]
+      },
+      "expected_action": "TAP_CHECK"
+    },
+    {
+      "id": "syn_parentheses_wrong",
+      "image": "parentheses_wrong.png",
+      "ocr_text": "(8 + 2) × 4 = 30",
+      "buttons": {
+        "CHECK": [
+          135,
+          760
+        ],
+        "CROSS": [
+          405,
+          760
+        ]
+      },
+      "expected_action": "TAP_CROSS"
+    },
+    {
+      "id": "syn_no_buttons",
+      "image": "no_buttons.png",
+      "ocr_text": "9 + 9 = 18",
+      "buttons": {
+        "CHECK": null,
+        "CROSS": null
+      },
+      "expected_action": "ABSTAIN",
+      "buttons_visible": false
+    },
+    {
+      "id": "syn_low_ocr_confidence",
+      "image": "low_ocr_confidence.png",
+      "ocr_text": "20 - 5 = 15",
+      "buttons": {
+        "CHECK": [
+          135,
+          760
+        ],
+        "CROSS": [
+          405,
+          760
+        ]
+      },
+      "expected_action": "ABSTAIN",
+      "ocr_confidence": 0.5
+    }
+  ]
+}
