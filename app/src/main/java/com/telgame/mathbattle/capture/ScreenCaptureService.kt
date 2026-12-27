@@ -1,5 +1,6 @@
 package com.telgame.mathbattle.capture
 
+import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -109,13 +110,13 @@ class ScreenCaptureService : Service() {
                     AppState.log("ضبط صفحه از قبل فعال است")
                     return START_NOT_STICKY
                 }
-                val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, RESULT_CANCELED)
+                val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
                 val data: Intent? = if (Build.VERSION.SDK_INT >= 33) {
                     intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
                 } else {
                     intent.getParcelableExtra(EXTRA_RESULT_DATA)
                 }
-                if (data == null || resultCode != RESULT_OK) {
+                if (data == null || resultCode != Activity.RESULT_OK) {
                     AppState.log("مجوز ضبط صفحه داده نشد")
                     stopSelf()
                     return START_NOT_STICKY
