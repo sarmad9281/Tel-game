@@ -34,6 +34,108 @@
    },
    "expected_action": "TAP_CROSS",
    "expected_ocr_compact": "88-71=24"
+  },
+  {
+   "id": "real_sample3_mult_wrong",
+   "image": "sample3.jpg",
+   "ocr_text": "4 × 10 = 43",
+   "buttons": {
+    "CHECK": [
+     324,
+     1974
+    ],
+    "CROSS": [
+     755,
+     1974
+    ]
+   },
+   "expected_action": "TAP_CROSS",
+   "expected_ocr_compact": "4×10=43"
+  },
+  {
+   "id": "real_sample4_minus69",
+   "image": "sample4.jpg",
+   "ocr_text": "111 - 31 = 69",
+   "buttons": {
+    "CHECK": [
+     324,
+     1974
+    ],
+    "CROSS": [
+     755,
+     1974
+    ]
+   },
+   "expected_action": "TAP_CROSS",
+   "expected_ocr_compact": "111-31=69"
+  },
+  {
+   "id": "real_sample5_div_wrong",
+   "image": "sample5.jpg",
+   "ocr_text": "5 / 5 = 0",
+   "buttons": {
+    "CHECK": [
+     324,
+     1974
+    ],
+    "CROSS": [
+     755,
+     1974
+    ]
+   },
+   "expected_action": "TAP_CROSS",
+   "expected_ocr_compact": "5/5=0"
+  },
+  {
+   "id": "real_sample6_minus_wrong",
+   "image": "sample6.jpg",
+   "ocr_text": "89 - 60 = 37",
+   "buttons": {
+    "CHECK": [
+     324,
+     1974
+    ],
+    "CROSS": [
+     755,
+     1974
+    ]
+   },
+   "expected_action": "TAP_CROSS",
+   "expected_ocr_compact": "89-60=37"
+  },
+  {
+   "id": "real_sample7_add_correct",
+   "image": "sample7.jpg",
+   "ocr_text": "93 + 37 = 130",
+   "buttons": {
+    "CHECK": [
+     324,
+     1974
+    ],
+    "CROSS": [
+     755,
+     1974
+    ]
+   },
+   "expected_action": "TAP_CHECK",
+   "expected_ocr_compact": "93+37=130"
+  },
+  {
+   "id": "real_sample8_minus_wrong",
+   "image": "sample8.jpg",
+   "ocr_text": "195 - 99 = 85",
+   "buttons": {
+    "CHECK": [
+     324,
+     1974
+    ],
+    "CROSS": [
+     755,
+     1974
+    ]
+   },
+   "expected_action": "TAP_CROSS",
+   "expected_ocr_compact": "195-99=85"
   }
  ]
 }

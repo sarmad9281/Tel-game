@@ -61,7 +61,7 @@ def segment_glyphs(im, polarity="bright"):
     gw = (w + step - 1) // step
     gh = (h + step - 1) // step
     px = im.load()
-    y0, y1 = int(h * 0.16), int(h * 0.72)
+    y0, y1 = int(h * 0.16), int(h * 0.62)
     mask = bytearray(gw * gh)
     for gy in range(gh):
         y = gy * step
@@ -160,8 +160,12 @@ def segment_glyphs(im, polarity="bright"):
     for g in glyphs:
         if g["bh"] >= 0.025 * h or g.get("parts", 1) >= 2:
             out.append(g)
-        elif g["bw"] >= 0.015 * w and g["bh"] >= 3 and g["bw"] >= 3 * g["bh"]:
-            out.append(g)  # '-' / '−' single bar
+        elif (g["bw"] >= 0.015 * w and 3 <= g["bh"] <= 0.012 * h
+              and g["bw"] >= 3 * g["bh"]):
+            out.append(g)  # '-' / '−' single thin bar (not the progress bar)
+        elif (g["bh"] >= 0.02 * h and g["bw"] >= 0.012 * w
+              and 0.45 <= g["bw"] / max(1, g["bh"]) <= 1.8):
+            out.append(g)  # small operator glyph such as '×' (shorter than digits)
     return out
 
 

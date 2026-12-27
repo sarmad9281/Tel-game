@@ -12,7 +12,7 @@ import java.util.ArrayDeque
  *
  * Pipeline (on the downscaled frame):
  *  1. bright-pixel mask (near-white glyphs), grid step 2 in the y-band
- *     16%..72% of the frame (skips Telegram header, small SCORE label
+ *     16%..62% of the frame (skips Telegram header, small SCORE label
  *     and the buttons),
  *  2. connected components; keep glyphs and their small parts, merge
  *     vertically stacked parts (the two bars of '=', ':', '÷'),
@@ -115,7 +115,7 @@ object EquationTemplateReader {
         val gw = (w + step - 1) / step
         val gh = (h + step - 1) / step
         val y0 = (h * 0.16).toInt()
-        val y1 = (h * 0.72).toInt()
+        val y1 = (h * 0.62).toInt()  // 62%: timer progress bar (~65%) stays out
         val mask = ByteArray(gw * gh)
         var gy = 0
         while (gy < gh) {
@@ -226,7 +226,12 @@ object EquationTemplateReader {
         // '='), and dash-like single bars.
         return glyphs.filter { g ->
             g.bh >= 0.025 * h || g.parts >= 2 ||
-                (g.bw >= 0.015 * w && g.bh >= 3 && g.bw >= 3 * g.bh)
+                // thin single bar ('-'/'−') — height-capped so the thick
+                // timer progress bar can never masquerade as a minus sign
+                (g.bw >= 0.015 * w && g.bh in 3..(0.012 * h).toInt() && g.bw >= 3 * g.bh) ||
+                // small operator glyph such as '×' (shorter than digits)
+                (g.bh >= 0.02 * h && g.bw >= 0.012 * w &&
+                    g.bw.toDouble() / maxOf(1, g.bh) in 0.45..1.8)
         }
     }
 

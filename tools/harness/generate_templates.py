@@ -28,6 +28,17 @@ ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 SAMPLE_LABELS = [["2", "+", "5", "0"], ["=", "5", "3"]]
 # Second real screenshot: handwritten game font, "88 - 71" / "= 24".
 SAMPLE2_LABELS = [["8", "8", "-", "7", "1"], ["=", "2", "4"]]
+# Further real screenshots (user-supplied): cover 6, 9, '×' and '/'.
+SAMPLE_FILES = [
+    ("sample1.jpg", SAMPLE_LABELS),
+    ("sample2.jpg", SAMPLE2_LABELS),
+    ("sample3.jpg", [["4", "×", "1", "0"], ["=", "4", "3"]]),
+    ("sample4.jpg", [["1", "1", "1", "-", "3", "1"], ["=", "6", "9"]]),
+    ("sample5.jpg", [["5", "/", "5"], ["=", "0"]]),
+    ("sample6.jpg", [["8", "9", "-", "6", "0"], ["=", "3", "7"]]),
+    ("sample7.jpg", [["9", "3", "+", "3", "7"], ["=", "1", "3", "0"]]),
+    ("sample8.jpg", [["1", "9", "5", "-", "9", "9"], ["=", "8", "5"]]),
+]
 GENERIC_CHARS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
                  "+", "-", "=", "*", "/", "%", "(", ")", ".", ":", "×", "÷"]
 
@@ -63,9 +74,10 @@ def _segment_labels(filename, labels):
 
 
 def real_templates():
-    merged = _segment_labels("sample1.jpg", SAMPLE_LABELS)
-    for ch, ints in _segment_labels("sample2.jpg", SAMPLE2_LABELS).items():
-        merged.setdefault(ch, ints)
+    merged = {}
+    for filename, labels in SAMPLE_FILES:
+        for ch, ints in _segment_labels(filename, labels).items():
+            merged.setdefault(ch, ints)  # first occurrence wins
     return merged
 
 
