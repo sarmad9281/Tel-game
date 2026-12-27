@@ -179,10 +179,27 @@ class MainActivity : Activity() {
         switchRecord.isChecked = SettingsStore.recordVideo
         switchRecord.setOnCheckedChangeListener { _, checked ->
             SettingsStore.recordVideo = checked
-            AppState.log(
-                if (checked) "🎥 ضبط ویدیو فعال شد — از شروع ضبط صفحهٔ بعدی، ویدیو MP4 هم ذخیره می‌شود (پوشه Movies برنامه)"
-                else "ضبط ویدیو غیرفعال شد"
-            )
+            if (checked) {
+                if (AppState.capturing) {
+                    try {
+                        startService(Intent(this, ScreenCaptureService::class.java).apply {
+                            action = ScreenCaptureService.ACTION_RECORD_START
+                        })
+                    } catch (ignored: Exception) {}
+                    AppState.log("🎥 ضبط ویدیو فعال شد — همین حالا شروع می‌شود")
+                } else {
+                    AppState.log("🎥 ضبط ویدیو فعال شد — از شروع ضبط صفحهٔ بعدی ویدیو هم ذخیره می‌شود")
+                }
+            } else {
+                if (AppState.capturing) {
+                    try {
+                        startService(Intent(this, ScreenCaptureService::class.java).apply {
+                            action = ScreenCaptureService.ACTION_RECORD_STOP
+                        })
+                    } catch (ignored: Exception) {}
+                }
+                AppState.log("ضبط ویدیو غیرفعال شد")
+            }
         }
 
         AppState.log("اپ آماده است — حالت پیش‌فرض: آزمایشی (بدون تپ)")
