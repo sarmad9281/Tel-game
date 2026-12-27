@@ -4,6 +4,7 @@
     {"id": "real_sample1_two_line_wrong", "image": "sample1.jpg",
      "ocr_text": "SCORE:0\n2 + 50\n= 53",
      "buttons": {"CHECK": [324, 1974], "CROSS": [755, 1974]},
-     "expected_action": "TAP_CROSS"}
+     "expected_action": "TAP_CROSS",
+     "expected_ocr_compact": "2+50=53"}
   ]
 }

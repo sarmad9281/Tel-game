@@ -20,7 +20,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
-import androidx.core.app.NotificationCompat
 import com.telgame.mathbattle.MainActivity
 import com.telgame.mathbattle.R
 import com.telgame.mathbattle.accessibility.AutoTapService
@@ -161,7 +160,7 @@ class ScreenCaptureService : Service() {
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
             reader.surface, null, handler
         )
-        AppState.capturing.value = true
+        AppState.capturing = true
         AppState.log("ضبط صفحه شروع شد (${width}x${height}) — حالت: ${if (SettingsStore.autoTap) "تپ خودکار فعال" else "آزمایشی (بدون تپ)"}")
         updateNotification("در حال پایش صفحهٔ تلگرام…")
         if (SettingsStore.overlayEnabled) OverlayHud.ensureShown(this)
@@ -227,7 +226,7 @@ class ScreenCaptureService : Service() {
 
     private fun processFrame(bitmap: Bitmap) {
         val analysis = analyzer.analyzeBlocking(bitmap)
-        AppState.lastOcrText.value = analysis.ocrText.replace("\n", " | ")
+        AppState.lastOcrText = analysis.ocrText.replace("\n", " | ")
 
         // (Re)create the engine when the user flips the auto-tap switch.
         val wantAutoTap = SettingsStore.autoTap
@@ -247,7 +246,7 @@ class ScreenCaptureService : Service() {
             timestampMs = System.currentTimeMillis()
         )
         val decision = engine!!.decide(obs)
-        AppState.lastDecision.value = decision
+        AppState.lastDecision = decision
 
         val summary = buildString {
             if (decision.equation.isNotEmpty()) {
@@ -299,7 +298,7 @@ class ScreenCaptureService : Service() {
     }
 
     override fun onDestroy() {
-        AppState.capturing.value = false
+        AppState.capturing = false
         try { virtualDisplay?.release() } catch (ignored: Exception) {}
         try { imageReader?.close() } catch (ignored: Exception) {}
         try { projection?.stop() } catch (ignored: Exception) {}
@@ -346,11 +345,11 @@ class ScreenCaptureService : Service() {
             stopIntent(this),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        return NotificationCompat.Builder(this, NOTIF_CHANNEL)
+        return Notification.Builder(this, NOTIF_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_capture)
             .setContentTitle("MathBattle Tapper")
             .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setStyle(Notification.BigTextStyle().bigText(text))
             .setOngoing(true)
             .setSilent(true)
             .setContentIntent(openIntent)

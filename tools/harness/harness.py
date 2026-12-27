@@ -150,6 +150,16 @@ def run_synthetic():
                   f"expected {exp_action}; detected={detected}")
             failures.append(f"[synthetic {case['id']}] got {final.action}/{final.reason}, "
                             f"expected {exp_action}, detected={detected}")
+        # lightweight template reader must read the real frame's equation
+        if case.get("expected_ocr_compact"):
+            import re as _re
+            from template_reader_proto import read_equation as _read_eq
+            _txt, _conf, _dbg = _read_eq(img)
+            _compact = _re.sub(r"\s+", "", _txt)
+            if _compact != case["expected_ocr_compact"] or _conf < 0.8:
+                failures.append(
+                    f"[real {case['id']}] template reader got {_txt!r} "
+                    f"(conf={_conf}), expected compact={case['expected_ocr_compact']!r}")
         # sanity: extraction agrees with ground-truth correctness
         cands = extract_candidates(case["ocr_text"])
         if case.get("buttons_visible", True) and exp_action != "ABSTAIN" and cands:

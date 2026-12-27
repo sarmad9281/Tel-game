@@ -63,11 +63,8 @@ android {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
-    // On-device OCR (Latin model bundled). No INTERNET permission needed.
-    implementation("com.google.mlkit:text-recognition:16.0.1")
-
+    // No AndroidX, no ML Kit, no third-party code at all: the app is
+    // built ONLY on the Android framework API. This keeps the APK in
+    // the kilobyte range (framework-only classes.dex).
     testImplementation("junit:junit:4.13.2")
 }

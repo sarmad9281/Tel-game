@@ -2,6 +2,7 @@ package com.telgame.mathbattle
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -11,19 +12,13 @@ import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.widget.Button
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import com.telgame.mathbattle.accessibility.AutoTapService
 import com.telgame.mathbattle.capture.FrameAnalyzer
 import com.telgame.mathbattle.capture.ScreenCaptureService
@@ -35,11 +30,20 @@ import com.telgame.mathbattle.ui.AppState
 import com.telgame.mathbattle.ui.SettingsStore
 import com.telgame.mathbattle.ui.TelegramPackages
 import com.telgame.mathbattle.ui.faLabel
-import kotlinx.coroutines.launch
 import kotlin.concurrent.thread
 import kotlin.math.max
 
-class MainActivity : AppCompatActivity() {
+/**
+ * Plain framework Activity (no AndroidX) to keep the APK tiny.
+ * UI state is refreshed by a light polling loop reading AppState.
+ */
+class MainActivity : Activity() {
+
+    companion object {
+        private const val REQ_CAPTURE = 1001
+        private const val REQ_IMPORT_IMAGE = 1002
+        private const val REQ_NOTIFICATIONS = 42
+    }
 
     private lateinit var statusA11y: TextView
     private lateinit var statusCapture: TextView
@@ -51,26 +55,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var switchAutoTap: Switch
     private lateinit var switchOverlay: Switch
 
-    // MediaProjection consent flow (system dialog, per session)
-    private val captureConsentLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            val data = result.data
-            if (result.resultCode == Activity.RESULT_OK && data != null) {
-                ContextCompat.startForegroundService(
-                    this,
-                    ScreenCaptureService.startIntent(this, result.resultCode, data)
-                )
-                AppState.log("مجوز ضبط صفحه داده شد")
-            } else {
-                AppState.log("مجوز ضبط صفحه رد شد — ضبط شروع نشد")
-            }
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private val pollRunnable = object : Runnable {
+        override fun run() {
+            refreshUi()
+            uiHandler.postDelayed(this, 400L)
         }
-
-    // Offline image test: system photo picker, no storage permission needed
-    private val importImageLauncher =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-            if (uri != null) analyzeImportedImage(uri)
-        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -102,7 +93,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.btn_start_capture).setOnClickListener {
-            if (AppState.capturing.value) {
+            if (AppState.capturing) {
                 AppState.log("ضبط صفحه از قبل فعال است")
                 return@setOnClickListener
             }
@@ -112,7 +103,8 @@ class MainActivity : AppCompatActivity() {
                 AppState.log("MediaProjection در دسترس نیست")
                 return@setOnClickListener
             }
-            captureConsentLauncher.launch(consent)
+            @Suppress("DEPRECATION") // framework result API keeps APK tiny (no AndroidX)
+            startActivityForResult(consent, REQ_CAPTURE)
         }
 
         findViewById<Button>(R.id.btn_stop_capture).setOnClickListener {
@@ -124,11 +116,17 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.btn_import_image).setOnClickListener {
-            importImageLauncher.launch(arrayOf("image/*"))
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+            }
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQ_IMPORT_IMAGE)
         }
 
         findViewById<Button>(R.id.btn_clear_log).setOnClickListener {
-            AppState.logs.value = emptyList()
+            AppState.clearLogs()
+            refreshUi()
         }
 
         switchAutoTap.isChecked = SettingsStore.autoTap
@@ -137,7 +135,7 @@ class MainActivity : AppCompatActivity() {
                 AlertDialog.Builder(this)
                     .setTitle("تپ خودکار واقعی فعال شود؟")
                     .setMessage(
-                        "با فعال‌کردن این گزینه، اپ پس از اطمینان کامل (OCR + هر دو دکمه + " +
+                        "با فعال‌کردن این گزینه، اپ پس از اطمینان کامل (تشخیص معادله + هر دو دکمه + " +
                             "دو فریم پایدار + تلگرام در پیش‌زمینه) دکمهٔ ✓ یا ✗ را خودکار تپ می‌کند.\n\n" +
                             "ممکن است با قوانین بازی/ربات ناسازگار باشد و ریسک جریمه دارد. " +
                             "توصیه: ابتدا در حالت آزمایشی (dry-run) چند دست بازی کنید و گزارش‌ها را بررسی کنید."
@@ -173,61 +171,87 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        observeState()
         AppState.log("اپ آماده است — حالت پیش‌فرض: آزمایشی (بدون تپ)")
+        refreshUi()
     }
 
     override fun onResume() {
         super.onResume()
-        refreshStatuses()
-        if (SettingsStore.overlayEnabled && OverlayHud.canDraw(this) && AppState.capturing.value) {
+        refreshUi()
+        if (SettingsStore.overlayEnabled && OverlayHud.canDraw(this) && AppState.capturing) {
             OverlayHud.ensureShown(this)
         }
+        uiHandler.removeCallbacks(pollRunnable)
+        uiHandler.post(pollRunnable)
     }
 
-    private fun observeState() {
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    AppState.logs.collect { entries ->
-                        logText.text = entries.joinToString("\n") { "${it.time}  ${it.message}" }
-                    }
+    override fun onPause() {
+        uiHandler.removeCallbacks(pollRunnable)
+        super.onPause()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        when (requestCode) {
+            REQ_CAPTURE -> {
+                if (resultCode == RESULT_OK && data != null) {
+                    startForegroundService(
+                        ScreenCaptureService.startIntent(this, resultCode, data)
+                    )
+                    AppState.log("مجوز ضبط صفحه داده شد")
+                } else {
+                    AppState.log("مجوز ضبط صفحه رد شد — ضبط شروع نشد")
                 }
-                launch {
-                    AppState.capturing.collect { refreshStatuses() }
-                }
-                launch {
-                    AppState.foregroundPackage.collect { refreshStatuses() }
-                }
-                launch {
-                    AppState.lastOcrText.collect { txt ->
-                        lastOcr.text = if (txt.isBlank()) "—" else txt
-                    }
-                }
-                launch {
-                    AppState.lastDecision.collect { dec ->
-                        lastDecision.text = when {
-                            dec == null -> "—"
-                            dec.isTap -> "تپ: ${dec.action} | ${dec.equation} | ${dec.reason.faLabel()}"
-                            dec.wouldTap != null -> "تصمیم: ${dec.reason.faLabel()} | would=${dec.wouldTap} | ${dec.equation} (محاسبه ${dec.computed}، نمایش ${dec.shown})"
-                            else -> "تصمیم: ${dec.reason.faLabel()} | ${dec.equation}"
-                        }
-                    }
+            }
+            REQ_IMPORT_IMAGE -> {
+                if (resultCode == RESULT_OK) {
+                    val uri: Uri? = data?.data
+                    if (uri != null) analyzeImportedImage(uri)
                 }
             }
         }
+        refreshUi()
     }
 
-    private fun refreshStatuses() {
+    private var lastLogRender = ""
+    private var lastOcrRender: String? = null
+    private var lastDecisionRender: String? = null
+
+    private fun refreshUi() {
         val a11yOn = isAccessibilityEnabled()
         statusA11y.text = "دسترسی‌پذیری: ${if (a11yOn) "فعال ✅" else "غیرفعال ❌"}"
         statusCapture.text =
-            "ضبط صفحه: ${if (AppState.capturing.value) "در حال اجرا ▶️" else "متوقف ⏹"}"
-        val pkg = AppState.foregroundPackage.value
+            "ضبط صفحه: ${if (AppState.capturing) "در حال اجرا ▶️" else "متوقف ⏹"}"
+        val pkg = AppState.foregroundPackage
         statusTelegram.text = "برنامهٔ پیش‌زمینه: ${pkg ?: "نامشخص"} " +
             if (TelegramPackages.isTelegram(pkg)) "(تلگرام ✅)" else ""
         statusOverlay.text =
             "نمایش روی صفحه (HUD): ${if (OverlayHud.canDraw(this)) "مجاز" else "مجوز داده نشده"}"
+
+        val ocr = AppState.lastOcrText
+        if (ocr != lastOcrRender) {
+            lastOcrRender = ocr
+            lastOcr.text = if (ocr.isBlank()) "—" else ocr
+        }
+
+        val dec = AppState.lastDecision
+        val decText = when {
+            dec == null -> "—"
+            dec.isTap -> "تپ: ${dec.action} | ${dec.equation} | ${dec.reason.faLabel()}"
+            dec.wouldTap != null -> "تصمیم: ${dec.reason.faLabel()} | would=${dec.wouldTap} | ${dec.equation} (محاسبه ${dec.computed}، نمایش ${dec.shown})"
+            else -> "تصمیم: ${dec.reason.faLabel()} | ${dec.equation}"
+        }
+        if (decText != lastDecisionRender) {
+            lastDecisionRender = decText
+            lastDecision.text = decText
+        }
+
+        val logRendered = AppState.logEntries().joinToString("\n") { "${it.time}  ${it.message}" }
+        if (logRendered != lastLogRender) {
+            lastLogRender = logRendered
+            logText.text = logRendered
+        }
     }
 
     private fun isAccessibilityEnabled(): Boolean {
@@ -258,10 +282,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun requestNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT >= 33 &&
-            ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 42)
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
         }
     }
 
@@ -284,7 +308,7 @@ class MainActivity : AppCompatActivity() {
                 analyzer = FrameAnalyzer()
                 val analysis = analyzer.analyzeBlocking(bitmap)
                 val engine = DecisionEngine(EngineConfig(autoTap = false))
-                val decision = engine.decide(
+                engine.decide(
                     Observation(
                         ocrText = analysis.ocrText,
                         ocrConfidence = analysis.ocrConfidence,
@@ -308,10 +332,10 @@ class MainActivity : AppCompatActivity() {
                     )
                 )
                 runOnUiThread {
-                    AppState.lastOcrText.value = analysis.ocrText.replace("\n", " | ")
-                    AppState.lastDecision.value = decision2
+                    AppState.lastOcrText = analysis.ocrText.replace("\n", " | ")
+                    AppState.lastDecision = decision2
                     AppState.log("نتیجه تست تصویر: ${decision2.reason.faLabel()} | would=${decision2.wouldTap} | ${decision2.equation} (محاسبه ${decision2.computed}، نمایش ${decision2.shown})")
-                    AppState.log("OCR: ${analysis.ocrText.replace("\n", " | ")}")
+                    AppState.log("تشخیص: ${analysis.ocrText.replace("\n", " | ")}")
                     AppState.log(
                         "دکمه‌ها: ✓=${analysis.checkButton?.let { "(${it.x.toInt()},${it.y.toInt()} conf=${it.confidence} ${it.source})" } ?: "یافت نشد"} | " +
                             "✗=${analysis.crossButton?.let { "(${it.x.toInt()},${it.y.toInt()} conf=${it.confidence} ${it.source})" } ?: "یافت نشد"}"

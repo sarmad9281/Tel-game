@@ -54,7 +54,7 @@ class AutoTapService : AccessibilityService() {
         val pkg = event?.packageName?.toString() ?: return
         if (pkg.isNotEmpty()) {
             foregroundPackage = pkg
-            AppState.foregroundPackage.value = pkg
+            AppState.foregroundPackage = pkg
         }
     }
 

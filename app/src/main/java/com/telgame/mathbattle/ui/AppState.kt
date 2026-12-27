@@ -3,7 +3,6 @@ package com.telgame.mathbattle.ui
 import android.content.Context
 import com.telgame.mathbattle.core.Decision
 import com.telgame.mathbattle.core.DecisionReason
-import kotlinx.coroutines.flow.MutableStateFlow
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -24,12 +23,12 @@ object SettingsStore {
     private const val KEY_AUTO_TAP = "auto_tap"
     private const val KEY_OVERLAY = "overlay_enabled"
 
+    @Volatile
+    private var prefs: android.content.SharedPreferences? = null
+
     fun init(context: Context) {
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     }
-
-    @Volatile
-    private var prefs: android.content.SharedPreferences? = null
 
     /** Factory default OFF = dry-run (report only, never tap). */
     var autoTap: Boolean
@@ -44,19 +43,34 @@ object SettingsStore {
 
 data class LogEntry(val time: String, val message: String)
 
-/** In-memory UI state shared by the service, accessibility service and activity. */
+/**
+ * Tiny volatile UI state (no coroutines/StateFlow, to keep the APK small).
+ * Written from the capture/accessibility threads, read by the UI polling
+ * loop in MainActivity. All fields are @Volatile for cross-thread visibility.
+ */
 object AppState {
-    val logs = MutableStateFlow<List<LogEntry>>(emptyList())
-    val capturing = MutableStateFlow(false)
-    val foregroundPackage = MutableStateFlow<String?>(null)
-    val lastDecision = MutableStateFlow<Decision?>(null)
-    val lastOcrText = MutableStateFlow("")
+    @Volatile var capturing: Boolean = false
+    @Volatile var foregroundPackage: String? = null
+    @Volatile var lastDecision: Decision? = null
+    @Volatile var lastOcrText: String = ""
 
+    private val entries = mutableListOf<LogEntry>()
     private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
 
     fun log(message: String) {
-        val entry = LogEntry(timeFormat.format(Date()), message)
-        logs.value = (logs.value + entry).takeLast(200)
+        val entry = synchronized(timeFormat) {
+            LogEntry(timeFormat.format(Date()), message)
+        }
+        synchronized(entries) {
+            entries.add(entry)
+            while (entries.size > 200) entries.removeAt(0)
+        }
+    }
+
+    fun logEntries(): List<LogEntry> = synchronized(entries) { entries.toList() }
+
+    fun clearLogs() {
+        synchronized(entries) { entries.clear() }
     }
 }
 
@@ -66,7 +80,7 @@ fun DecisionReason.faLabel(): String = when (this) {
     DecisionReason.AMBIGUOUS_EQUATION -> "چند معادله/علامت مساوی — نامطمئن"
     DecisionReason.NO_EQUATION -> "معادله‌ای پیدا نشد"
     DecisionReason.ALREADY_ANSWERED -> "این سؤال قبلاً پاسخ داده شده"
-    DecisionReason.LOW_OCR_CONFIDENCE -> "اطمینان OCR پایین است"
+    DecisionReason.LOW_OCR_CONFIDENCE -> "اطمینان تشخیص پایین است"
     DecisionReason.BUTTONS_NOT_FOUND -> "هر دو دکمه پیدا نشدند"
     DecisionReason.BUTTON_IDENTITY_CONFLICT -> "هویت دکمه‌ها متناقض است"
     DecisionReason.LOW_BUTTON_CONFIDENCE -> "اطمینان تشخیص دکمه پایین است"
