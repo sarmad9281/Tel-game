@@ -24,8 +24,10 @@ from template_reader_proto import TW, TH, segment_glyphs, group_lines, glyph_bit
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 
-# Reading-order labels for the real sample (verified visually).
+# Reading-order labels for the real samples (verified visually).
 SAMPLE_LABELS = [["2", "+", "5", "0"], ["=", "5", "3"]]
+# Second real screenshot: handwritten game font, "88 - 71" / "= 24".
+SAMPLE2_LABELS = [["8", "8", "-", "7", "1"], ["=", "2", "4"]]
 GENERIC_CHARS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
                  "+", "-", "=", "*", "/", "%", "(", ")", ".", ":", "×", "÷"]
 
@@ -41,23 +43,30 @@ def bits_to_ints(bits):
     return out
 
 
-def real_templates():
-    path = os.path.join(HERE, "real", "sample1.jpg")
+def _segment_labels(filename, labels):
+    path = os.path.join(HERE, "real", filename)
     im = Image.open(path).convert("RGB")
     w, h = im.size
     f = 1280 / max(w, h)
     if max(w, h) > 1280:
         im = im.resize((int(w * f), int(h * f)))
     lines = group_lines(segment_glyphs(im))
-    assert len(lines) == len(SAMPLE_LABELS), f"expected {len(SAMPLE_LABELS)} lines, got {len(lines)}"
+    assert len(lines) == len(labels), f"{filename}: expected {len(labels)} lines, got {len(lines)}"
     out = {}
     for li, line in enumerate(lines):
-        assert len(line) == len(SAMPLE_LABELS[li]), f"line {li}: {len(line)} glyphs"
+        assert len(line) == len(labels[li]), f"{filename} line {li}: {len(line)} glyphs"
         for gi, glyph in enumerate(line):
-            ch = SAMPLE_LABELS[li][gi]
-            if ch not in out:  # first occurrence wins (the repeated '5')
+            ch = labels[li][gi]
+            if ch not in out:  # first occurrence wins
                 out[ch] = bits_to_ints(glyph_bits(glyph))
     return out
+
+
+def real_templates():
+    merged = _segment_labels("sample1.jpg", SAMPLE_LABELS)
+    for ch, ints in _segment_labels("sample2.jpg", SAMPLE2_LABELS).items():
+        merged.setdefault(ch, ints)
+    return merged
 
 
 def _render_norm(ch):

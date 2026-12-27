@@ -1,10 +1,39 @@
 {
-  "_comment": "Real-device MathBattle screenshot (1080x2400, Telegram WebView game). Used to calibrate the colour detector: the check button is teal RGB~(65,154,134), identical to the game background, and the cross button is salmon RGB~(221,140,139). Equation is split over two lines ('2 + 50' / '= 53') under a glued 'SCORE:0' label. Button centres measured from colour scans of this frame. Note: OCR text here is the expected reading; on-device ML Kit OCR is still to be verified on a real phone.",
-  "cases": [
-    {"id": "real_sample1_two_line_wrong", "image": "sample1.jpg",
-     "ocr_text": "SCORE:0\n2 + 50\n= 53",
-     "buttons": {"CHECK": [324, 1974], "CROSS": [755, 1974]},
-     "expected_action": "TAP_CROSS",
-     "expected_ocr_compact": "2+50=53"}
-  ]
+ "_comment": "Real-device MathBattle screenshot (1080x2400, Telegram WebView game). Used to calibrate the colour detector: the check button is teal RGB~(65,154,134), identical to the game background, and the cross button is salmon RGB~(221,140,139). Equation is split over two lines ('2 + 50' / '= 53') under a glued 'SCORE:0' label. Button centres measured from colour scans of this frame. Note: OCR text here is the expected reading; on-device ML Kit OCR is still to be verified on a real phone.",
+ "cases": [
+  {
+   "id": "real_sample1_two_line_wrong",
+   "image": "sample1.jpg",
+   "ocr_text": "SCORE:0\n2 + 50\n= 53",
+   "buttons": {
+    "CHECK": [
+     324,
+     1974
+    ],
+    "CROSS": [
+     755,
+     1974
+    ]
+   },
+   "expected_action": "TAP_CROSS",
+   "expected_ocr_compact": "2+50=53"
+  },
+  {
+   "id": "real_sample2_minus_wrong",
+   "image": "sample2.jpg",
+   "ocr_text": "88 - 71 = 24",
+   "buttons": {
+    "CHECK": [
+     324,
+     1974
+    ],
+    "CROSS": [
+     755,
+     1974
+    ]
+   },
+   "expected_action": "TAP_CROSS",
+   "expected_ocr_compact": "88-71=24"
+  }
+ ]
 }
