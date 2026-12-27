@@ -79,8 +79,8 @@ object BranchDetector {
             val rightRatio = if (rightSamples > 0) rightScore.toFloat() / rightSamples else 0f
 
             val bandSide = when {
-                leftRatio > 0.22f && leftRatio > rightRatio + 0.08f -> Side.LEFT
-                rightRatio > 0.22f && rightRatio > leftRatio + 0.08f -> Side.RIGHT
+                leftRatio > 0.25f && leftRatio > rightRatio + 0.10f -> Side.LEFT
+                rightRatio > 0.25f && rightRatio > leftRatio + 0.10f -> Side.RIGHT
                 else -> Side.NONE
             }
 

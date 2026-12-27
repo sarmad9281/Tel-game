@@ -4,6 +4,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 object AppState {
     @Volatile var isCaptureRunning: Boolean = false
+    @Volatile var isPaused: Boolean = false
     @Volatile var isAccessibilityConnected: Boolean = false
     @Volatile var dryRunMode: Boolean = true
     @Volatile var tapCount: Int = 0
