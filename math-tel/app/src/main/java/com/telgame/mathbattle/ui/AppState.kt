@@ -34,6 +34,7 @@ object SettingsStore {
     private const val PREFS = "mathbattle_settings"
     private const val KEY_AUTO_TAP = "auto_tap"
     private const val KEY_OVERLAY = "overlay_enabled"
+    private const val KEY_RECORD_VIDEO = "record_video"
 
     @Volatile
     private var prefs: android.content.SharedPreferences? = null
@@ -51,6 +52,14 @@ object SettingsStore {
     var overlayEnabled: Boolean
         get() = prefs?.getBoolean(KEY_OVERLAY, false) ?: false
         set(v) { prefs?.edit()?.putBoolean(KEY_OVERLAY, v)?.apply() }
+
+    /** Optional in-app screen-video recording (MP4 next to the capture).
+     *  Default OFF. When ON, capture also records a video file so the user
+     *  does not need the system screen recorder (which would fight over
+     *  the single MediaProjection session and stop our capture). */
+    var recordVideo: Boolean
+        get() = prefs?.getBoolean(KEY_RECORD_VIDEO, false) ?: false
+        set(v) { prefs?.edit()?.putBoolean(KEY_RECORD_VIDEO, v)?.apply() }
 }
 
 data class LogEntry(val time: String, val message: String)

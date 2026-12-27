@@ -54,6 +54,7 @@ class MainActivity : Activity() {
     private lateinit var logText: TextView
     private lateinit var switchAutoTap: Switch
     private lateinit var switchOverlay: Switch
+    private lateinit var switchRecord: Switch
 
     private val uiHandler = Handler(Looper.getMainLooper())
     private val pollRunnable = object : Runnable {
@@ -77,6 +78,7 @@ class MainActivity : Activity() {
         logText = findViewById(R.id.log_text)
         switchAutoTap = findViewById(R.id.switch_autotap)
         switchOverlay = findViewById(R.id.switch_overlay)
+        switchRecord = findViewById(R.id.switch_record)
 
         requestNotificationPermissionIfNeeded()
 
@@ -172,6 +174,15 @@ class MainActivity : Activity() {
                 OverlayHud.hide()
                 AppState.log("HUD شناور غیرفعال شد")
             }
+        }
+
+        switchRecord.isChecked = SettingsStore.recordVideo
+        switchRecord.setOnCheckedChangeListener { _, checked ->
+            SettingsStore.recordVideo = checked
+            AppState.log(
+                if (checked) "🎥 ضبط ویدیو فعال شد — از شروع ضبط صفحهٔ بعدی، ویدیو MP4 هم ذخیره می‌شود (پوشه Movies برنامه)"
+                else "ضبط ویدیو غیرفعال شد"
+            )
         }
 
         AppState.log("اپ آماده است — حالت پیش‌فرض: آزمایشی (بدون تپ)")

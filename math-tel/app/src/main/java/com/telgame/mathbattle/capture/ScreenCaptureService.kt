@@ -14,11 +14,14 @@ import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.ImageReader
+import android.media.MediaRecorder
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Handler
-import android.os.HandlerThread
+import android.os.Environment
+import android.os.Handler
+import android.os.EnvironmentThread
 import android.os.IBinder
 import com.telgame.mathbattle.MainActivity
 import com.telgame.mathbattle.R
@@ -32,6 +35,10 @@ import com.telgame.mathbattle.ui.AppState
 import com.telgame.mathbattle.ui.SettingsStore
 import com.telgame.mathbattle.ui.TelegramPackages
 import com.telgame.mathbattle.ui.faLabel
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.max
@@ -77,6 +84,10 @@ class ScreenCaptureService : Service() {
     private val analyzer = FrameAnalyzer()
     private val busy = AtomicBoolean(false)
     @Volatile private var lastFrameStartMs = 0L
+
+    private var recorder: MediaRecorder? = null
+    private var recordDisplay: VirtualDisplay? = null
+    private var recordingFile: File? = null
 
     private var engine: DecisionEngine? = null
     private var engineAutoTap: Boolean? = null
@@ -164,6 +175,70 @@ class ScreenCaptureService : Service() {
         AppState.log("ضبط صفحه شروع شد (${width}x${height}) — حالت: ${if (SettingsStore.autoTap) "تپ خودکار فعال" else "آزمایشی (بدون تپ)"} | دسترسی‌پذیری: ${if (AutoTapService.instance != null) "فعال" else "غیرفعال — تپ ممکن نیست!" }")
         updateNotification("در حال پایش صفحهٔ تلگرام…")
         if (SettingsStore.overlayEnabled) OverlayHud.ensureShown(this)
+        if (SettingsStore.recordVideo) {
+            try {
+                startRecording(width, height, density)
+            } catch (e: Exception) {
+                // Recording is a nice-to-have: never let it break tapping.
+                AppState.log("شروع ضبط ویدیو ناموفق بود (${e.message}) — ضبط صفحه و تپ ادامه دارد")
+            }
+        }
+    }
+
+    /**
+     * Optional in-app video recording on a SECOND virtual display from the
+     * same projection, so recording + frame analysis + tapping all run in
+     * one capture session (the system recorder would fight us for the
+     * single MediaProjection session). Output: app-specific Movies dir,
+     * no storage permission needed.
+     */
+    private fun startRecording(width: Int, height: Int, density: Int) {
+        val proj = projection ?: return
+        val dir = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
+            ?: File(filesDir, "Movies").apply { mkdirs() }
+        dir.mkdirs()
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        val out = File(dir, "MathBattle-$stamp.mp4")
+        val rec: MediaRecorder =
+            if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else MediaRecorder()
+        rec.setVideoSource(MediaRecorder.VideoSource.SURFACE)
+        rec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+        rec.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
+        rec.setVideoEncodingBitRate(4_000_000)
+        rec.setVideoFrameRate(30)
+        rec.setVideoSize(width, height)
+        rec.setOutputFile(out.absolutePath)
+        rec.prepare()
+        val disp = proj.createVirtualDisplay(
+            "MathBattleRecord",
+            width, height, density,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+            rec.surface, null, handler
+        )
+        rec.start()
+        recorder = rec
+        recordDisplay = disp
+        recordingFile = out
+        AppState.log("🎥 ضبط ویدیو شروع شد: ${out.absolutePath}")
+    }
+
+    private fun stopRecording() {
+        val rec = recorder ?: return
+        val file = recordingFile
+        var stoppedOk = true
+        try { rec.stop() } catch (ignored: Exception) { stoppedOk = false }
+        try { recordDisplay?.release() } catch (ignored: Exception) {}
+        try { rec.release() } catch (ignored: Exception) {}
+        recorder = null
+        recordDisplay = null
+        recordingFile = null
+        if (file != null) {
+            val mb = if (file.exists()) file.length() / (1024 * 1024) else 0
+            AppState.log(
+                if (stoppedOk) "🎥 ضبط ویدیو ذخیره شد: ${file.absolutePath} (${mb} MB)"
+                else "🎥 ضبط ویدیو خیلی کوتاه بود و ذخیره نشد: ${file.absolutePath}"
+            )
+        }
     }
 
     private fun onFrameAvailable(reader: ImageReader) {
@@ -304,6 +379,7 @@ class ScreenCaptureService : Service() {
 
     override fun onDestroy() {
         AppState.capturing = false
+        stopRecording()
         try { virtualDisplay?.release() } catch (ignored: Exception) {}
         try { imageReader?.close() } catch (ignored: Exception) {}
         try { projection?.stop() } catch (ignored: Exception) {}
