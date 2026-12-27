@@ -231,7 +231,12 @@ class ScreenCaptureService : Service() {
         // (Re)create the engine when the user flips the auto-tap switch.
         val wantAutoTap = SettingsStore.autoTap
         if (engine == null || engineAutoTap != wantAutoTap) {
-            engine = DecisionEngine(EngineConfig(autoTap = wantAutoTap))
+            // Deployment tuning: on slower phones one frame analysis can take
+            // >1.5s, so the default 1.5s stability gap would reset the counter
+            // every frame and the app would never tap. The stability key still
+            // requires the SAME equation + SAME button layout on consecutive
+            // analysed frames, so a 5s window is safe.
+            engine = DecisionEngine(EngineConfig(autoTap = wantAutoTap, stableMaxGapMs = 5000L))
             engineAutoTap = wantAutoTap
         }
 
