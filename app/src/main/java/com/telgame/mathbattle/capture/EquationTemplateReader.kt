@@ -48,7 +48,8 @@ object EquationTemplateReader {
         GlyphTemplates.GENERIC + GlyphTemplates.REAL
 
     fun read(bitmap: Bitmap): Result {
-        val glyphs = segment(bitmap)
+        var glyphs = segment(bitmap, dark = false)
+        if (glyphs.isEmpty()) glyphs = segment(bitmap, dark = true)
         val lines = groupLines(glyphs)
         val outLines = mutableListOf<String>()
         var worst = 0.0
@@ -61,18 +62,35 @@ object EquationTemplateReader {
             for (g in line) {
                 val words = glyphWords(g, bitmap.width)
                 var bestCh = '?'
+                var secondCh = '?'
                 var bestDist = Int.MAX_VALUE
+                var secondDist = Int.MAX_VALUE
                 for ((ch, template) in templates) {
                     val d = hamming(words, template)
                     if (d < bestDist) {
-                        bestDist = d
-                        bestCh = ch
+                        secondDist = bestDist; secondCh = bestCh
+                        bestDist = d; bestCh = ch
+                    } else if (d < secondDist) {
+                        secondDist = d; secondCh = ch
                     }
                 }
+                // '=' and ':' are both two stacked parts and can confuse
+                // the bitset matcher after stretch-normalisation; the raw
+                // glyph aspect separates them ('=' wide, ':' narrow).
+                if ((bestCh == '=' || bestCh == ':') &&
+                    (secondCh == '=' || secondCh == ':') && bestCh != secondCh
+                ) {
+                    val aspect = g.bw.toDouble() / maxOf(1, g.bh).toDouble()
+                    bestCh = if (aspect >= 0.62) '=' else ':'
+                }
                 val dist = bestDist.toDouble() / (TW * TH)
+                val dist2 = secondDist.toDouble() / (TW * TH)
                 if (dist > worst) worst = dist
-                if (dist > 0.34) sawUnknown = true
-                val ch = if (dist <= 0.34) bestCh else '?'
+                // Accept a close match outright; accept a looser match
+                // only when it wins by a clear margin over the runner-up.
+                val accepted = dist <= 0.34 || (dist <= 0.42 && (dist2 - dist) >= 0.05)
+                if (!accepted) sawUnknown = true
+                val ch = if (accepted) bestCh else '?'
                 val p = prev
                 if (p != null && g.minx - p.maxx > 0.4f * medW) sb.append(' ')
                 sb.append(ch)
@@ -89,7 +107,7 @@ object EquationTemplateReader {
         return Result(text, confidence)
     }
 
-    private fun segment(bitmap: Bitmap): List<Glyph> {
+    private fun segment(bitmap: Bitmap, dark: Boolean): List<Glyph> {
         val w = bitmap.width
         val h = bitmap.height
         if (w <= 0 || h <= 0) return emptyList()
@@ -110,7 +128,9 @@ object EquationTemplateReader {
                     val g = Color.green(px)
                     val b = Color.blue(px)
                     val mn = minOf(r, g, b)
-                    if (mn >= 185 && maxOf(r, g, b) - mn <= 70) {
+                    val mx = maxOf(r, g, b)
+                    val hit = if (dark) mx <= 120 else (mn >= 185 && mx - mn <= 70)
+                    if (hit) {
                         mask[gy * gw + gx] = 1
                     }
                     gx++

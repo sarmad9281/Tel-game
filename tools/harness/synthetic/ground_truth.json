@@ -123,6 +123,23 @@
       },
       "expected_action": "ABSTAIN",
       "ocr_confidence": 0.5
+    },
+    {
+      "id": "syn_dark_theme",
+      "image": "dark_theme.png",
+      "ocr_text": "7 + 4 = 12",
+      "buttons": {
+        "CHECK": [
+          135,
+          760
+        ],
+        "CROSS": [
+          405,
+          760
+        ]
+      },
+      "expected_action": "TAP_CROSS",
+      "expected_ocr_compact": "7+4=12"
     }
   ]
 }

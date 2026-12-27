@@ -54,7 +54,7 @@ def _hamming(a_bits, b_ints):
     return sum(1 for x, y in zip(a_bits, b_bits) if x != y)
 
 
-def segment_glyphs(im):
+def segment_glyphs(im, polarity="bright"):
     """im: PIL RGB image (already downscaled). Returns sorted glyph dicts."""
     w, h = im.size
     step = 2 if w > 700 else 1
@@ -71,7 +71,12 @@ def segment_glyphs(im):
         for gx in range(gw):
             r, g, b = px[gx * step, y]
             mn = min(r, g, b)
-            if mn >= 185 and (max(r, g, b) - mn) <= 70:
+            mx = max(r, g, b)
+            if polarity == "bright":
+                hit = mn >= 185 and (mx - mn) <= 70
+            else:  # dark glyphs on a light card/theme
+                hit = mx <= 120
+            if hit:
                 mask[row + gx] = 1
     visited = bytearray(gw * gh)
     comps = []
@@ -214,7 +219,9 @@ def read_equation(image_path, real_templates=None, generic_templates=None):
     if largest > max_dim:
         f = max_dim / largest
         im = im.resize((max(1, int(w * f)), max(1, int(h * f))))
-    glyphs = segment_glyphs(im)
+    glyphs = segment_glyphs(im, "bright")
+    if not glyphs:
+        glyphs = segment_glyphs(im, "dark")
     lines = group_lines(glyphs)
     all_templates = {}
     for ch, ints in generic_templates.items():
@@ -231,14 +238,27 @@ def read_equation(image_path, real_templates=None, generic_templates=None):
         prev = None
         for g in line:
             bits = glyph_bits(g)
-            best_ch, best_d = None, 10 ** 9
+            best_ch, second_ch = None, None
+            best_d, second_d = 10 ** 9, 10 ** 9
             for ch, (ints, _is_real) in all_templates.items():
                 d = _hamming(bits, ints)
                 if d < best_d:
-                    best_d, best_ch = d, ch
+                    second_d, best_d, best_ch, second_ch = best_d, d, ch, best_ch
+                elif d < second_d:
+                    second_d, second_ch = d, ch
+            # '=' and ':' are both two stacked parts; bitsets alone can
+            # confuse them after aspect-stretching normalisation. The raw
+            # glyph aspect separates them cleanly ('=' is wide, ':' narrow).
+            if best_ch in ("=", ":") and second_ch in ("=", ":") and best_ch != second_ch:
+                aspect = g["bw"] / max(1, g["bh"])
+                best_ch = "=" if aspect >= 0.62 else ":"
             dist = best_d / float(TW * TH)
+            dist2 = second_d / float(TW * TH)
             worst = max(worst, dist)
-            ch = best_ch if dist <= 0.34 else "?"
+            # Accept a close match outright; accept a looser match only
+            # when it wins by a clear margin over the runner-up glyph.
+            accepted = dist <= 0.34 or (dist <= 0.42 and (dist2 - dist) >= 0.05)
+            ch = best_ch if accepted else "?"
             if prev is not None and g["minx"] - prev["maxx"] > 0.4 * med_w:
                 chars.append(" ")
             chars.append(ch)
