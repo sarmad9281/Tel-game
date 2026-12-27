@@ -43,7 +43,7 @@ jobs:
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
-          printf 'sdk.dir=%s\n' "$SDK_ROOT" > local.properties
+          printf 'sdk.dir=%s\n' "$SDK_ROOT" > math-tel/local.properties
 
       - name: Configure release signing from secrets (optional)
         env:
@@ -53,29 +53,31 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            printf '%s' "$KEYSTORE_BASE64" | base64 -d > release.keystore
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > math-tel/release.keystore
             {
               printf 'storeFile=%s\n' "release.keystore"
               printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
               printf 'keyAlias=%s\n' "$KEY_ALIAS"
               printf 'keyPassword=%s\n' "$KEY_PASSWORD"
-            } > keystore.properties
+            } > math-tel/keystore.properties
             echo "Release signing: ENABLED (secret keystore)"
           else
             echo "Release signing: no KEYSTORE_BASE64 secret — release APK will be unsigned, debug APK is debug-signed."
           fi
 
       - name: Unit tests (pure JVM core)
+        working-directory: math-tel
         run: ./gradlew :app:testReleaseUnitTest --stacktrace
 
       - name: Build APKs
+        working-directory: math-tel
         run: ./gradlew :app:assembleDebug :app:assembleRelease --stacktrace
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
           name: MathBattleTapper-trial-apk
-          path: app/build/outputs/apk/**/*.apk
+          path: math-tel/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
 
       # Publish the installable debug-signed APK as a GitHub Release asset so
@@ -85,7 +87,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk MathBattleTapper-trial-debug.apk
+          cp math-tel/app/build/outputs/apk/debug/app-debug.apk MathBattleTapper-trial-debug.apk
           TAG="trial-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}"
           NOTES="MathBattle Tapper trial build (debug-signed, installable)."
           NOTES="${NOTES} Source: ${GITHUB_SHA}"
@@ -105,11 +107,11 @@ jobs:
       - name: Commit trial APK back to branch
         if: success()
         run: |
-          mkdir -p deliverables
-          cp app/build/outputs/apk/debug/app-debug.apk deliverables/MathBattleTapper-trial-debug.apk
+          mkdir -p math-tel/deliverables
+          cp math-tel/app/build/outputs/apk/debug/app-debug.apk math-tel/deliverables/MathBattleTapper-trial-debug.apk
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add deliverables/MathBattleTapper-trial-debug.apk
+          git add math-tel/deliverables/MathBattleTapper-trial-debug.apk
           if git diff --cached --quiet; then
             echo "APK unchanged, nothing to commit"
             exit 0
@@ -119,6 +121,7 @@ jobs:
 
       - name: Print compile/test errors (diagnostics)
         if: failure()
+        working-directory: math-tel
         run: |
           ./gradlew :app:testReleaseUnitTest --console=plain > /tmp/diag.log 2>&1 || true
           grep -E "^e:|error:|FAILURE:|What went wrong|Execution failed for task" /tmp/diag.log | head -80 | while IFS= read -r line; do
@@ -138,6 +141,6 @@ jobs:
         with:
           name: unit-test-reports
           path: |
-            app/build/reports/tests/
-            app/build/test-results/
+            math-tel/app/build/reports/tests/
+            math-tel/app/build/test-results/
           if-no-files-found: ignore
