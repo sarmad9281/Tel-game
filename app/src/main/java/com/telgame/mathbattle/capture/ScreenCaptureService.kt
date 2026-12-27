@@ -351,7 +351,6 @@ class ScreenCaptureService : Service() {
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setOngoing(true)
-            .setSilent(true)
             .setContentIntent(openIntent)
             .addAction(0, "توقف", stopPendingIntent)
             .build()
