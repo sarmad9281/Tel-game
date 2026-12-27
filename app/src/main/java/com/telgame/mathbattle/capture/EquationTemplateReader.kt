@@ -117,13 +117,17 @@ object EquationTemplateReader {
         val y0 = (h * 0.16).toInt()
         val y1 = (h * 0.62).toInt()  // 62%: timer progress bar (~65%) stays out
         val mask = ByteArray(gw * gh)
+        // Bulk-fetch once: per-pixel getPixel() in this loop dominated
+        // the per-frame latency on real phones.
+        val pixels = IntArray(w * h)
+        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
         var gy = 0
         while (gy < gh) {
             val y = gy * step
             if (y in y0..y1) {
                 var gx = 0
                 while (gx < gw) {
-                    val px = bitmap.getPixel(gx * step, y)
+                    val px = pixels[y * w + gx * step]
                     val r = Color.red(px)
                     val g = Color.green(px)
                     val b = Color.blue(px)

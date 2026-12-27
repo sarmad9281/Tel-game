@@ -107,7 +107,11 @@ object ButtonDetector {
         val w = bitmap.width
         val h = bitmap.height
         if (w <= 0 || h <= 0) return Result(null, null)
-        val step = maxOf(1, minOf(w, h) / 480)
+        // Buttons are large colour blobs: scanning ~140k pixels is plenty
+        // and keeps per-frame latency low on modest phones.
+        val step = maxOf(1, Math.round(Math.sqrt(w.toDouble() * h / 140000.0)).toInt())
+        val pixels = IntArray(w * h)
+        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
         val grids = HashMap<ButtonKind, HashMap<Pair<Int, Int>, LongArray>>().apply {
             put(ButtonKind.CHECK, HashMap())
             put(ButtonKind.CROSS, HashMap())
@@ -116,7 +120,7 @@ object ButtonDetector {
         while (y < h) {
             var x = 0
             while (x < w) {
-                val px = bitmap.getPixel(x, y)
+                val px = pixels[y * w + x]
                 val kind = classify(Color.red(px), Color.green(px), Color.blue(px))
                 if (kind != null) {
                     val cell = (x / CELL) to (y / CELL)

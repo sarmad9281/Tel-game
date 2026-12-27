@@ -55,7 +55,7 @@ class ScreenCaptureService : Service() {
         private const val EXTRA_RESULT_DATA = "result_data"
         private const val NOTIF_ID = 1001
         private const val NOTIF_CHANNEL = "capture"
-        private const val FRAME_INTERVAL_MS = 250L
+        private const val FRAME_INTERVAL_MS = 150L
 
         fun startIntent(context: Context, resultCode: Int, data: Intent): Intent =
             Intent(context, ScreenCaptureService::class.java).apply {
