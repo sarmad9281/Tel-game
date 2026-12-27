@@ -13,7 +13,7 @@ on:
       - "arena/**"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -75,6 +75,26 @@ jobs:
           name: MathBattleTapper-trial-apk
           path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
+
+      # Publish the installable debug-signed APK as a GitHub Release asset so
+      # it can be downloaded directly from the release page (the unsigned
+      # release variant is not attached: Android would refuse to install it).
+      - name: Publish APK to a GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk MathBattleTapper-trial-debug.apk
+          TAG="trial-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}"
+          NOTES="MathBattle Tapper trial build (debug-signed, installable)."
+          NOTES="${NOTES} Source: ${GITHUB_SHA}"
+          NOTES="${NOTES} Unit tests and offline harness: see README."
+          NOTES="${NOTES} Real-device testing still pending - start in dry-run mode."
+          gh release create "$TAG" MathBattleTapper-trial-debug.apk \
+            --target "$GITHUB_SHA" \
+            --title "MathBattle Tapper trial run ${GITHUB_RUN_NUMBER}" \
+            --notes "$NOTES" \
+            || gh release upload "$TAG" MathBattleTapper-trial-debug.apk --clobber
+          echo "Release tag: $TAG" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Print compile/test errors (diagnostics)
         if: failure()
