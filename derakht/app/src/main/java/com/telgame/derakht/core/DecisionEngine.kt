@@ -16,7 +16,7 @@ sealed class Action {
 
 data class DecisionConfig(
     val minConfidence: Float = 0.45f,
-    val minTapIntervalMs: Long = 140L,
+    val minTapIntervalMs: Long = 55L,
     val allowDefaultWhenNoBranch: Boolean = false
 )
 

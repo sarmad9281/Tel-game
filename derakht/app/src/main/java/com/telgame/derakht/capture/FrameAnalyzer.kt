@@ -14,8 +14,12 @@ data class FrameResult(
 class FrameAnalyzer(
     private val engine: DecisionEngine = DecisionEngine()
 ) {
+    private var cachedButtons: ButtonLayout? = null
+
     fun analyze(bitmap: Bitmap, timestampMs: Long = System.currentTimeMillis()): FrameResult {
-        val buttons = ButtonDetector.detect(bitmap)
+        val buttons = cachedButtons ?: ButtonDetector.detect(bitmap).also {
+            if (it.found) cachedButtons = it
+        }
         val detection = BranchDetector.detect(bitmap)
         val snapshot = BranchSnapshot(
             lowestBranch = detection.lowestBranch,
@@ -30,6 +34,7 @@ class FrameAnalyzer(
     }
 
     fun reset() {
+        cachedButtons = null
         engine.reset()
     }
 }

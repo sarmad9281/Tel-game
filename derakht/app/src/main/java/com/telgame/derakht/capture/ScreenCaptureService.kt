@@ -223,6 +223,6 @@ class ScreenCaptureService : Service() {
         const val EXTRA_RESULT_DATA = "result_data"
         private const val CHANNEL_ID = "derakht_capture"
         private const val NOTIFICATION_ID = 2001
-        private const val FRAME_INTERVAL_MS = 120L
+        private const val FRAME_INTERVAL_MS = 35L
     }
 }

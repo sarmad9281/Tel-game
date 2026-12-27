@@ -32,7 +32,7 @@ class AutoTapService : AccessibilityService() {
         AppState.notifyChanged()
     }
 
-    fun tap(x: Float, y: Float, durationMs: Long = 35L): Boolean {
+    fun tap(x: Float, y: Float, durationMs: Long = 12L): Boolean {
         val path = Path().apply { moveTo(x, y) }
         val stroke = GestureDescription.StrokeDescription(path, 0L, durationMs)
         val gesture = GestureDescription.Builder().addStroke(stroke).build()
