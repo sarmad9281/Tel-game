@@ -15,6 +15,10 @@ import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.ImageReader
 import android.media.MediaRecorder
+import android.content.ContentValues
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -57,6 +61,8 @@ class ScreenCaptureService : Service() {
     companion object {
         const val ACTION_START = "com.telgame.mathbattle.START_CAPTURE"
         const val ACTION_STOP = "com.telgame.mathbattle.STOP_CAPTURE"
+        const val ACTION_RECORD_START = "com.telgame.mathbattle.RECORD_START"
+        const val ACTION_RECORD_STOP = "com.telgame.mathbattle.RECORD_STOP"
         private const val EXTRA_RESULT_CODE = "result_code"
         private const val EXTRA_RESULT_DATA = "result_data"
         private const val NOTIF_ID = 1001
@@ -86,7 +92,12 @@ class ScreenCaptureService : Service() {
 
     private var recorder: MediaRecorder? = null
     private var recordDisplay: VirtualDisplay? = null
-    private var recordingFile: File? = null
+    private var recordingPfd: ParcelFileDescriptor? = null
+    private var recordingUri: Uri? = null
+    private var recordingTarget: String? = null
+    @Volatile private var capWidth: Int = 0
+    @Volatile private var capHeight: Int = 0
+    @Volatile private var capDensity: Int = 320
 
     private var engine: DecisionEngine? = null
     private var engineAutoTap: Boolean? = null
@@ -104,6 +115,28 @@ class ScreenCaptureService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Mid-session recording toggles: the service is already foreground,
+        // so handle these immediately without touching the notification.
+        when (intent?.action) {
+            ACTION_RECORD_START -> {
+                if (projection == null) {
+                    AppState.log("ضبط صفحه فعال نیست — اول «شروع ضبط صفحه» را بزنید")
+                } else if (recorder != null) {
+                    AppState.log("ضبط ویدیو از قبل فعال است")
+                } else {
+                    try {
+                        startRecording(capWidth, capHeight, capDensity)
+                    } catch (e: Exception) {
+                        AppState.log("شروع ضبط ویدیو ناموفق بود (${e.message}) — بازی و تپ ادامه دارد")
+                    }
+                }
+                return START_NOT_STICKY
+            }
+            ACTION_RECORD_STOP -> {
+                stopRecording()
+                return START_NOT_STICKY
+            }
+        }
         // Android 14: foreground start (with mediaProjection type) MUST be
         // called before creating the VirtualDisplay from the projection.
         startForegroundCompat(buildNotification("در حال آماده‌سازی ضبط صفحه…"))
@@ -160,6 +193,9 @@ class ScreenCaptureService : Service() {
         val width = max(1, metrics.widthPixels)
         val height = max(1, metrics.heightPixels)
         val density = metrics.densityDpi.takeIf { it > 0 } ?: 320
+        capWidth = width
+        capHeight = height
+        capDensity = density
 
         val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
         imageReader = reader
@@ -193,49 +229,143 @@ class ScreenCaptureService : Service() {
      */
     private fun startRecording(width: Int, height: Int, density: Int) {
         val proj = projection ?: return
-        val dir = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
-            ?: File(filesDir, "Movies").apply { mkdirs() }
-        dir.mkdirs()
+        if (recorder != null) {
+            AppState.log("ضبط ویدیو از قبل فعال است")
+            return
+        }
+        // Cap the recording size: full-panel portrait (e.g. 1080x2184)
+        // exceeds many hardware H.264 encoders' level limits and can
+        // starve the analysis pipeline. A ~720p-class recording is plenty
+        // for sharing clips and keeps tapping fast. One retry smaller.
+        var recW = width
+        var recH = height
+        val maxRecHeight = 1600
+        if (recH > maxRecHeight) {
+            val f = maxRecHeight.toFloat() / recH.toFloat()
+            recW = (width * f).toInt()
+            recH = maxRecHeight
+        }
+        recW = (recW / 2) * 2
+        recH = (recH / 2) * 2
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        val out = File(dir, "MathBattle-$stamp.mp4")
+        try {
+            startRecordingWith(proj, recW, recH, density, stamp)
+        } catch (e: Exception) {
+            AppState.log("ضبط ویدیو در ${recW}x${recH} نشد (${e.message}) — تلاش با اندازهٔ کوچک‌تر…")
+            val smallH = minOf(height, 960)
+            val f2 = smallH.toFloat() / height.toFloat()
+            val smallW = ((width * f2).toInt() / 2) * 2
+            startRecordingWith(proj, smallW, smallH, density, stamp)
+        }
+    }
+
+    private fun startRecordingWith(
+        proj: MediaProjection, recW: Int, recH: Int, density: Int, stamp: String
+    ) {
+        // Output target: MediaStore (visible in Gallery) on API 29+,
+        // falling back to the app-specific Movies folder.
+        var pendingUri: Uri? = null
+        var pfd: ParcelFileDescriptor? = null
+        var filePath: String? = null
+        if (Build.VERSION.SDK_INT >= 29) {
+            try {
+                val values = ContentValues().apply {
+                    put(MediaStore.Video.Media.DISPLAY_NAME, "MathBattle-$stamp.mp4")
+                    put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                    put(
+                        MediaStore.Video.Media.RELATIVE_PATH,
+                        Environment.DIRECTORY_MOVIES + "/MathBattleTapper"
+                    )
+                    put(MediaStore.Video.Media.WIDTH, recW)
+                    put(MediaStore.Video.Media.HEIGHT, recH)
+                    put(MediaStore.Video.Media.IS_PENDING, 1)
+                }
+                val uri = contentResolver.insert(
+                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values
+                )
+                if (uri != null) {
+                    val fd = contentResolver.openFileDescriptor(uri, "w")
+                    if (fd != null) {
+                        pendingUri = uri
+                        pfd = fd
+                    }
+                }
+            } catch (ignored: Exception) {
+                pendingUri = null
+                pfd = null
+            }
+        }
+        if (pfd == null) {
+            val dir = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
+                ?: File(filesDir, "Movies").apply { mkdirs() }
+            dir.mkdirs()
+            filePath = File(dir, "MathBattle-$stamp.mp4").absolutePath
+        }
+
         val rec: MediaRecorder =
             if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else MediaRecorder()
-        rec.setVideoSource(MediaRecorder.VideoSource.SURFACE)
-        rec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-        rec.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
-        rec.setVideoEncodingBitRate(4_000_000)
-        rec.setVideoFrameRate(30)
-        rec.setVideoSize(width, height)
-        rec.setOutputFile(out.absolutePath)
-        rec.prepare()
-        val disp = proj.createVirtualDisplay(
-            "MathBattleRecord",
-            width, height, density,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-            rec.surface, null, handler
-        )
-        rec.start()
-        recorder = rec
-        recordDisplay = disp
-        recordingFile = out
-        AppState.log("🎥 ضبط ویدیو شروع شد: ${out.absolutePath}")
+        try {
+            rec.setVideoSource(MediaRecorder.VideoSource.SURFACE)
+            rec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            rec.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
+            rec.setVideoEncodingBitRate(3_000_000)
+            rec.setVideoFrameRate(30)
+            rec.setVideoSize(recW, recH)
+            if (pfd != null) {
+                rec.setOutputFile(pfd.fileDescriptor)
+            } else {
+                rec.setOutputFile(filePath)
+            }
+            rec.prepare()
+            val disp = proj.createVirtualDisplay(
+                "MathBattleRecord",
+                recW, recH, density,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                rec.surface, null, handler
+            )
+            rec.start()
+            recorder = rec
+            recordDisplay = disp
+            recordingPfd = pfd
+            recordingUri = pendingUri
+            recordingTarget = pendingUri?.toString() ?: filePath
+            AppState.log("🎥 ضبط ویدیو شروع شد (${recW}x${recH}): $recordingTarget")
+        } catch (e: Exception) {
+            try { rec.release() } catch (ignored: Exception) {}
+            try { pfd?.close() } catch (ignored: Exception) {}
+            if (pendingUri != null) {
+                try { contentResolver.delete(pendingUri, null, null) } catch (ignored: Exception) {}
+            }
+            throw e
+        }
     }
 
     private fun stopRecording() {
         val rec = recorder ?: return
-        val file = recordingFile
+        val target = recordingTarget
+        val uri = recordingUri
         var stoppedOk = true
         try { rec.stop() } catch (ignored: Exception) { stoppedOk = false }
         try { recordDisplay?.release() } catch (ignored: Exception) {}
         try { rec.release() } catch (ignored: Exception) {}
+        try { recordingPfd?.close() } catch (ignored: Exception) {}
         recorder = null
         recordDisplay = null
-        recordingFile = null
-        if (file != null) {
-            val mb = if (file.exists()) file.length() / (1024 * 1024) else 0
+        recordingPfd = null
+        recordingUri = null
+        recordingTarget = null
+        if (uri != null && Build.VERSION.SDK_INT >= 29) {
+            try {
+                val vals = ContentValues().apply {
+                    put(MediaStore.Video.Media.IS_PENDING, 0)
+                }
+                contentResolver.update(uri, vals, null, null)
+            } catch (ignored: Exception) {}
+        }
+        if (target != null) {
             AppState.log(
-                if (stoppedOk) "🎥 ضبط ویدیو ذخیره شد: ${file.absolutePath} (${mb} MB)"
-                else "🎥 ضبط ویدیو خیلی کوتاه بود و ذخیره نشد: ${file.absolutePath}"
+                if (stoppedOk) "🎥 ضبط ویدیو ذخیره شد: $target"
+                else "🎥 ضبط ویدیو خیلی کوتاه بود و ذخیره نشد: $target"
             )
         }
     }
