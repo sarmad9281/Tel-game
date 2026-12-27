@@ -54,20 +54,20 @@ object ButtonDetector {
         val box: FloatArray
     )
 
-    private fun allClusters(cells: Map<Pair<Int, Int>, LongArray>): List<Cluster> {
-        val visited = HashSet<Pair<Int, Int>>()
+    private fun allClusters(cells: Map<Int, LongArray>): List<Cluster> {
+        val visited = HashSet<Int>()
         val clusters = mutableListOf<Cluster>()
         for (seed in cells.keys) {
             if (seed in visited) continue
-            val queue = ArrayDeque<Pair<Int, Int>>()
+            val queue = ArrayDeque<Int>()
             queue.add(seed)
             visited.add(seed)
-            val comp = mutableListOf<Pair<Int, Int>>()
+            val comp = mutableListOf<Int>()
             while (!queue.isEmpty()) {
                 val c = queue.poll()
                 comp.add(c)
-                val neighbours = listOf(c.first + 1 to c.second, c.first - 1 to c.second,
-                    c.first to c.second + 1, c.first to c.second - 1)
+                // packed keys: (cellX shl 16) or cellY
+                val neighbours = intArrayOf(c + 65536, c - 65536, c + 1, c - 1)
                 for (nb in neighbours) {
                     if (nb in cells && nb !in visited) {
                         visited.add(nb)
@@ -85,8 +85,10 @@ object ButtonDetector {
             for (c in comp) {
                 val v = cells.getValue(c)
                 count += v[0]; sx += v[1]; sy += v[2]
-                minCx = minOf(minCx, c.first); maxCx = maxOf(maxCx, c.first)
-                minCy = minOf(minCy, c.second); maxCy = maxOf(maxCy, c.second)
+                val ccx = c shr 16
+                val ccy = c and 0xFFFF
+                minCx = minOf(minCx, ccx); maxCx = maxOf(maxCx, ccx)
+                minCy = minOf(minCy, ccy); maxCy = maxOf(maxCy, ccy)
             }
             clusters.add(
                 Cluster(
@@ -112,18 +114,18 @@ object ButtonDetector {
         val step = maxOf(1, Math.round(Math.sqrt(w.toDouble() * h / 140000.0)).toInt())
         val pixels = IntArray(w * h)
         bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
-        val grids = HashMap<ButtonKind, HashMap<Pair<Int, Int>, LongArray>>().apply {
+        val grids = HashMap<ButtonKind, HashMap<Int, LongArray>>().apply {
             put(ButtonKind.CHECK, HashMap())
             put(ButtonKind.CROSS, HashMap())
         }
-        var y = 0
+        var y = ((h * 0.60).toInt() / step) * step
         while (y < h) {
             var x = 0
             while (x < w) {
                 val px = pixels[y * w + x]
                 val kind = classify(Color.red(px), Color.green(px), Color.blue(px))
                 if (kind != null) {
-                    val cell = (x / CELL) to (y / CELL)
+                    val cell = ((x / CELL) shl 16) or (y / CELL)
                     val grid = grids.getValue(kind)
                     val slot = grid[cell]
                     if (slot == null) {

@@ -55,7 +55,7 @@ class ScreenCaptureService : Service() {
         private const val EXTRA_RESULT_DATA = "result_data"
         private const val NOTIF_ID = 1001
         private const val NOTIF_CHANNEL = "capture"
-        private const val FRAME_INTERVAL_MS = 150L
+        private const val FRAME_INTERVAL_MS = 120L
 
         fun startIntent(context: Context, resultCode: Int, data: Intent): Intent =
             Intent(context, ScreenCaptureService::class.java).apply {
@@ -236,7 +236,7 @@ class ScreenCaptureService : Service() {
             // every frame and the app would never tap. The stability key still
             // requires the SAME equation + SAME button layout on consecutive
             // analysed frames, so a 5s window is safe.
-            engine = DecisionEngine(EngineConfig(autoTap = wantAutoTap, stableMaxGapMs = 5000L))
+            engine = DecisionEngine(EngineConfig(autoTap = wantAutoTap, stableMaxGapMs = 5000L, cooldownMs = 700L))
             engineAutoTap = wantAutoTap
         }
 
@@ -284,7 +284,7 @@ class ScreenCaptureService : Service() {
             val b = decision.button
             AutoTapService.tapAt(b.x, b.y) { ok ->
                 AppState.log(
-                    if (ok) "تپ انجام شد: ${decision.action} در (${b.x.toInt()}, ${b.y.toInt()})"
+                    if (ok) "تپ انجام شد: ${decision.action} | ${decision.equation} | محاسبه ${decision.computed} نمایش ${decision.shown} | در (${b.x.toInt()},${b.y.toInt()})"
                     else "تپ ناموفق بود — سرویس دسترسی‌پذیری فعال است؟"
                 )
             }

@@ -48,15 +48,22 @@ class FrameAnalyzer {
             coordScale = bitmap.width.toFloat() / nw.toFloat()
         }
         try {
-            val detection = try {
-                ButtonDetector.detect(scaled, coordScale)
-            } catch (e: Exception) {
-                ButtonDetector.Result(null, null)
-            }
             val reading = try {
                 EquationTemplateReader.read(scaled)
             } catch (e: Exception) {
                 EquationTemplateReader.Result("", 0.0)
+            }
+            // No '=' in the read text => the engine will abstain with
+            // NO_EQUATION regardless of buttons: skip the (relatively
+            // expensive) button scan on such frames.
+            val detection = if ('=' in reading.text) {
+                try {
+                    ButtonDetector.detect(scaled, coordScale)
+                } catch (e: Exception) {
+                    ButtonDetector.Result(null, null)
+                }
+            } else {
+                ButtonDetector.Result(null, null)
             }
             return Analysis(
                 ocrText = reading.text,
