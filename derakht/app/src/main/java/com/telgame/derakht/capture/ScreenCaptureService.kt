@@ -136,7 +136,7 @@ class ScreenCaptureService : Service() {
         when (val action = result.action) {
             is Action.Wait -> {
                 AppState.lastAction = "WAIT (${action.reason})"
-                overlayHud?.update("شاخه: ${AppState.lastBranch} | صبر")
+                overlayHud?.update("شاخه: ${AppState.lastBranch} | ${action.reason} | #${AppState.tapCount}")
             }
             is Action.Tap -> {
                 val x = if (action.side == Side.LEFT) result.buttons.leftX else result.buttons.rightX

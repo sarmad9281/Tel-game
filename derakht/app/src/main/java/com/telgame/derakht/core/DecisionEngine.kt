@@ -37,6 +37,7 @@ class DecisionEngine(
     private val config: DecisionConfig = DecisionConfig()
 ) {
     private var lastTapTimeMs: Long = Long.MIN_VALUE
+    private var lastTappedSide: Side = Side.RIGHT
     var totalTaps: Int = 0
         private set
     var totalWaits: Int = 0
@@ -62,8 +63,8 @@ class DecisionEngine(
             Side.LEFT -> Side.RIGHT
             Side.RIGHT -> Side.LEFT
             Side.NONE -> {
-                if (config.allowDefaultWhenNoBranch && snapshot.playerSide != Side.NONE) {
-                    snapshot.playerSide
+                if (config.allowDefaultWhenNoBranch) {
+                    if (snapshot.playerSide != Side.NONE) snapshot.playerSide else lastTappedSide
                 } else {
                     totalWaits++
                     return Action.Wait("no_branch")
@@ -72,6 +73,7 @@ class DecisionEngine(
         }
 
         lastTapTimeMs = snapshot.timestampMs
+        lastTappedSide = targetSide
         totalTaps++
         val reason = if (snapshot.lowestBranch == Side.NONE) {
             "clear_trunk_keep_${targetSide.name.lowercase()}"
@@ -83,6 +85,7 @@ class DecisionEngine(
 
     fun reset() {
         lastTapTimeMs = Long.MIN_VALUE
+        lastTappedSide = Side.RIGHT
         totalTaps = 0
         totalWaits = 0
     }
