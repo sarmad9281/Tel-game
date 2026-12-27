@@ -110,7 +110,6 @@ class ScreenCaptureService : Service() {
                     return START_NOT_STICKY
                 }
                 val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, RESULT_CANCELED)
-                @Suppress("DEPRECATION")
                 val data: Intent? = if (Build.VERSION.SDK_INT >= 33) {
                     intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
                 } else {

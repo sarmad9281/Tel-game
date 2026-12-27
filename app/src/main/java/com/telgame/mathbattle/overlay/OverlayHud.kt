@@ -41,7 +41,8 @@ object OverlayHud {
             val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             } else {
-                @Suppress("DEPRECATION")
+                // Pre-Android O fallback window type (deprecated constant,
+                // warning only).
                 WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
             }
             val params = WindowManager.LayoutParams(

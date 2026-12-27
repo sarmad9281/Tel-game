@@ -152,16 +152,16 @@ object ButtonDetector {
                 if (aspect < 0.5f || aspect > 2.0f) continue
                 if (best == null || cand.count > best.count) best = cand
             }
-            if (best == null) continue
-            val area = best.count.toDouble() * step * step
+            val chosen = best ?: continue
+            val area = chosen.count.toDouble() * step * step
             out[kind] = ButtonObs(
                 kind = kind,
-                x = best.cx * coordScale,
-                y = best.cy * coordScale,
+                x = chosen.cx * coordScale,
+                y = chosen.cy * coordScale,
                 confidence = areaConfidence(area / frameArea),
                 source = "color"
             )
-            boxes[kind] = FloatArray(4) { best.box[it] * coordScale }
+            boxes[kind] = FloatArray(4) { chosen.box[it] * coordScale }
         }
         return Result(out[ButtonKind.CHECK], out[ButtonKind.CROSS], boxes)
     }

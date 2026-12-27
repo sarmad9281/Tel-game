@@ -76,6 +76,21 @@ jobs:
           path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
 
+      - name: Print compile/test errors (diagnostics)
+        if: failure()
+        run: |
+          ./gradlew :app:testReleaseUnitTest --console=plain > /tmp/diag.log 2>&1 || true
+          grep -E "^e:|error:|FAILURE:|What went wrong|Execution failed for task" /tmp/diag.log | head -80 | while IFS= read -r line; do
+            echo "::error::$line"
+            echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          done
+          {
+            echo '## Gradle tail'
+            echo '```'
+            tail -80 /tmp/diag.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY" || true
+
       - name: Upload test reports on failure
         if: failure()
         uses: actions/upload-artifact@v4
