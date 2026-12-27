@@ -18,10 +18,9 @@ import android.media.MediaRecorder
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
-import android.os.Handler
 import android.os.Environment
 import android.os.Handler
-import android.os.EnvironmentThread
+import android.os.HandlerThread
 import android.os.IBinder
 import com.telgame.mathbattle.MainActivity
 import com.telgame.mathbattle.R
