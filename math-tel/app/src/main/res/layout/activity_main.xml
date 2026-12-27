@@ -133,6 +133,14 @@
             android:text="تپ خودکار واقعی (خطرناک — نیازمند تأیید)" />
 
         <Switch
+            android:id="@+id/switch_record"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="@color/text_primary"
+            android:text="ضبط ویدیو هنگام بازی (MP4) — همزمان با تپ خودکار" />
+
+        <Switch
             android:textColor="@color/text_primary"
             android:id="@+id/switch_overlay"
             android:layout_width="match_parent"
