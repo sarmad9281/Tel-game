@@ -93,6 +93,9 @@ class MainActivity : Activity() {
         }
 
         findViewById<Button>(R.id.btn_start_capture).setOnClickListener {
+            if (!isAccessibilityEnabled()) {
+                AppState.log("⚠️ هشدار: دسترسی‌پذیری خاموش است! تا روشنش نکنید، اپ نمی‌تواند بفهمد تلگرام باز است و تپ نمی‌کند. (اگر دکمهٔ روشن‌کردن خاکستری است: تنظیمات برنامه ← منوی سه‌نقطه ← «اجازهٔ تنظیمات محدود» را بزنید)")
+            }
             if (AppState.capturing) {
                 AppState.log("ضبط صفحه از قبل فعال است")
                 return@setOnClickListener

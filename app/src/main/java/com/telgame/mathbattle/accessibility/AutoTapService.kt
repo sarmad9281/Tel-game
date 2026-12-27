@@ -72,7 +72,7 @@ class AutoTapService : AccessibilityService() {
             lineTo(x + 1f, y + 1f)
         }
         val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, 60L))
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 100L))
             .build()
         val dispatched = try {
             dispatchGesture(gesture, object : GestureResultCallback() {

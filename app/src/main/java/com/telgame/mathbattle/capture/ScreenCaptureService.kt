@@ -161,7 +161,7 @@ class ScreenCaptureService : Service() {
             reader.surface, null, handler
         )
         AppState.capturing = true
-        AppState.log("ضبط صفحه شروع شد (${width}x${height}) — حالت: ${if (SettingsStore.autoTap) "تپ خودکار فعال" else "آزمایشی (بدون تپ)"}")
+        AppState.log("ضبط صفحه شروع شد (${width}x${height}) — حالت: ${if (SettingsStore.autoTap) "تپ خودکار فعال" else "آزمایشی (بدون تپ)"} | دسترسی‌پذیری: ${if (AutoTapService.instance != null) "فعال" else "غیرفعال — تپ ممکن نیست!" }")
         updateNotification("در حال پایش صفحهٔ تلگرام…")
         if (SettingsStore.overlayEnabled) OverlayHud.ensureShown(this)
     }

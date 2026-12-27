@@ -7,14 +7,26 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Telegram package ids this tool is allowed to act in. Everything else: no tap. */
+/**
+ * Foreground-app gate: which packages count as "Telegram".
+ * Official builds: org.telegram.messenger, webk.telegram.messenger.
+ * In practice users also run forks/clients whose package ids differ
+ * (e.g. org.telegram.plus, Telegram X builds, messenger.web builds),
+ * so any package id containing "telegram" is accepted. The gate is
+ * still meaningful: the user must explicitly enable our accessibility
+ * service, and we only ever act while such a client is in front.
+ */
 object TelegramPackages {
     val IDS = setOf(
         "org.telegram.messenger",     // Telegram (official Android)
         "webk.telegram.messenger"     // Telegram WebK-based client build
     )
 
-    fun isTelegram(pkg: String?): Boolean = pkg != null && pkg in IDS
+    fun isTelegram(pkg: String?): Boolean {
+        if (pkg.isNullOrEmpty()) return false
+        if (pkg in IDS) return true
+        return pkg.lowercase().contains("telegram")
+    }
 }
 
 /** SharedPreferences-backed settings. Defaults are the SAFE ones. */
