@@ -103,7 +103,7 @@ def main():
         lines = [f"    val {name}: Map<Char, LongArray> = mapOf("]
         items = sorted(m.items())
         for idx, (ch, ints) in enumerate(items):
-            hexes = ", ".join(f"0x{v:016X}L" for v in ints)
+            hexes = ", ".join(f"{v - (1 << 64) if v >= (1 << 63) else v}L" for v in ints)
             comma = "," if idx < len(items) - 1 else ""
             lines.append(f"        '{ch}' to longArrayOf({hexes}){comma}")
         lines.append("    )")
