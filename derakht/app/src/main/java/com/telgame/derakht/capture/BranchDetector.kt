@@ -25,8 +25,8 @@ object BranchDetector {
             return BranchDetection(Side.NONE, emptyList(), Side.NONE, 0f)
         }
 
-        val yStart = (h * 0.14f).toInt()
-        val yEnd = (h * 0.57f).toInt()
+        val yStart = (h * 0.16f).toInt()
+        val yEnd = (h * 0.56f).toInt()
         val regionH = (yEnd - yStart).coerceAtLeast(1)
 
         val xLeftStart = (w * 0.14f).toInt()
