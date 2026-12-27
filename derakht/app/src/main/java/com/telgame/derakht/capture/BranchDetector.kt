@@ -37,8 +37,8 @@ object BranchDetector {
         val pixels = IntArray(w * regionH)
         bitmap.getPixels(pixels, 0, w, 0, yStart, w, regionH)
 
-        // Step rows into vertical bands (~2% of screen height per band)
-        val bandHeight = (h * 0.025f).toInt().coerceAtLeast(6)
+        // Step rows into vertical bands (~3.2% of screen height per band)
+        val bandHeight = (h * 0.032f).toInt().coerceAtLeast(8)
         val stepX = (w / 120).coerceAtLeast(2)
         val stepY = (h / 240).coerceAtLeast(2)
 
