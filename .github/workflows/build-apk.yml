@@ -21,6 +21,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -95,6 +97,25 @@ jobs:
             --notes "$NOTES" \
             || gh release upload "$TAG" MathBattleTapper-trial-debug.apk --clobber
           echo "Release tag: $TAG" >> "$GITHUB_STEP_SUMMARY"
+
+      # Also commit the APK onto this branch (deliverables/) so it can be
+      # fetched with a plain git pull from restricted networks that cannot
+      # reach the release-asset CDN. Pushes made with GITHUB_TOKEN do not
+      # trigger new workflow runs, so this cannot loop.
+      - name: Commit trial APK back to branch
+        if: success()
+        run: |
+          mkdir -p deliverables
+          cp app/build/outputs/apk/debug/app-debug.apk deliverables/MathBattleTapper-trial-debug.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add deliverables/MathBattleTapper-trial-debug.apk
+          if git diff --cached --quiet; then
+            echo "APK unchanged, nothing to commit"
+            exit 0
+          fi
+          git commit -m "Add CI-built trial APK (run ${GITHUB_RUN_NUMBER})"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
 
       - name: Print compile/test errors (diagnostics)
         if: failure()
